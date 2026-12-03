@@ -13,6 +13,8 @@ const {
   resolutionInfo,
   connectionStatus,
   isCyclingResolution,
+  canSavePhoto,
+  isSavingPhoto,
   oncyclewidth,
   oncycleheight,
   oncyclestride,
@@ -21,6 +23,7 @@ const {
   oncyclepixelformat,
   oncapture,
   oncycleresolution,
+  onsavephoto,
 }: {
   /** Show the camera-diagnosis buttons; the resolution button is always shown. */
   showDebug: boolean;
@@ -34,6 +37,9 @@ const {
   resolutionInfo: ResolutionInfo | null;
   connectionStatus: ConnectionStatus;
   isCyclingResolution: boolean;
+  /** A frame is on screen and can be saved. */
+  canSavePhoto: boolean;
+  isSavingPhoto: boolean;
   oncyclewidth: () => void;
   oncycleheight: () => void;
   oncyclestride: () => void;
@@ -42,6 +48,7 @@ const {
   oncyclepixelformat: () => void;
   oncapture: () => void;
   oncycleresolution: () => void;
+  onsavephoto: () => void;
 } = $props();
 </script>
 
@@ -55,6 +62,15 @@ const {
     <button class="debug-btn format" onclick={oncyclepixelformat}>{pixelFormatSetting}</button>
     <button class="debug-btn capture" onclick={oncapture}>Capture</button>
   {/if}
+  <button
+    class="debug-btn save-photo"
+    onclick={onsavephoto}
+    disabled={!canSavePhoto || isSavingPhoto}
+    aria-label="Save photo"
+    title="Save the current picture to the gallery"
+  >
+    {isSavingPhoto ? "Saving..." : "Save photo"}
+  </button>
   <button
     class="debug-btn resolution"
     onclick={oncycleresolution}
@@ -123,6 +139,20 @@ const {
 
   .debug-btn.capture:hover {
     background: #8b5cf6;
+  }
+
+  .debug-btn.save-photo {
+    background: #db2777;
+  }
+
+  .debug-btn.save-photo:hover:not(:disabled) {
+    background: #ec4899;
+  }
+
+  .debug-btn.save-photo:disabled {
+    background: #374151;
+    cursor: not-allowed;
+    opacity: 0.7;
   }
 
   .debug-btn.resolution {

@@ -190,6 +190,7 @@ Camera → UVC Negotiation → Isochronous USB → Frame Assembly → Validation
 | Add Tauri command | `src-tauri/src/lib.rs` - add `#[tauri::command]` fn, register in `invoke_handler` |
 | Add USB device support | `src-tauri/gen/android/.../res/xml/device_filter.xml` - add vendor/product IDs |
 | UI changes | `src/App.svelte` |
+| Save photo (gallery) | `src-tauri/src/snapshot.rs` (encode + sinks), `MainActivity.saveJpegToGallery` → `GallerySaver.kt` (MediaStore) |
 | JNI callbacks | `src-tauri/src/usb.rs` - `Java_com_cleanscope_app_MainActivity_*` functions |
 
 ## Platform Considerations
@@ -237,7 +238,7 @@ Camera → UVC Negotiation → Isochronous USB → Frame Assembly → Validation
 
 **Debug UI controls:**
 
-Shown in debug builds. In a release build they are hidden: tap the version label in the status bar seven times in a row to show them (seven more taps hide them; the state resets when the app restarts). The resolution button is always shown.
+Shown in debug builds. In a release build they are hidden: tap the version label in the status bar seven times in a row to show them (seven more taps hide them; the state resets when the app restarts). The resolution and Save photo buttons are always shown.
 
 - Width/Height/Stride/Offset buttons: Override auto-detected values
 - MJPEG toggle: Skip MJPEG detection, force YUY2

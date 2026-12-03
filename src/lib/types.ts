@@ -35,6 +35,16 @@ export interface CaptureResult {
   height: number;
 }
 
+/** Result of the `save_snapshot` command. */
+export interface SavedSnapshot {
+  /** Photo file name, e.g. `CleanScope_20261203_201205_042.jpg`. */
+  file_name: string;
+  /** `content://` URI on Android, file path on desktop. */
+  location: string;
+  /** JPEG size in bytes. */
+  size: number;
+}
+
 export interface BuildInfo {
   version: string;
   git_hash: string;

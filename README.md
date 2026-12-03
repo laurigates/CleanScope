@@ -10,6 +10,7 @@ CleanScope lets you view video feeds from USB-C endoscopes (UVC devices) on Andr
 - **USB-C Endoscope Support** - Works with any standard UVC (USB Video Class) endoscope via USB-C.
 - **Auto-Launch on Connection** - App automatically launches when you plug in an endoscope. Permission is auto-granted via device filter.
 - **Format Flexibility** - Supports both MJPEG (compressed) and YUY2/YUYV (uncompressed) video formats. Toggle between formats and resolutions via the UI.
+- **Save Photo** - Save the current picture as a JPEG to `Pictures/CleanScope`, where Google Photos and other gallery apps pick it up. Stays on the device.
 - **Frame Validation** - Built-in corruption detection helps debug camera issues (adjustable sensitivity via environment variables).
 - **ADB over WiFi Support** - Stream and control the app over WiFi while the USB-C port remains free for the endoscope.
 
