@@ -3,6 +3,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Required for USB Video Class (UVC) devices on Android 11+ -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Save photo on Android 7-9 only; Android 10+ uses MediaStore without a permission -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <!-- USB camera access -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />

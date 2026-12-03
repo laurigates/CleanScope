@@ -5,6 +5,7 @@
 mod capture;
 pub mod frame_validation;
 pub mod replay;
+pub mod snapshot;
 mod usb;
 pub mod yuv_conversion;
 
@@ -53,6 +54,14 @@ pub enum AppError {
     /// Resource not found (e.g., no formats discovered)
     #[error("Not found: {0}")]
     NotFound(String),
+
+    /// Encoding or saving a snapshot photo failed
+    #[error("{0}")]
+    Snapshot(#[from] snapshot::SnapshotError),
+
+    /// A background task failed to complete
+    #[error("Task failed: {0}")]
+    Task(String),
 }
 
 // Tauri requires errors to be serializable for IPC
@@ -668,6 +677,52 @@ fn dump_frame(
     })
 }
 
+/// Save the current frame as a JPEG photo in the gallery.
+///
+/// On Android the photo goes to `Pictures/CleanScope` through `MediaStore`, so it shows
+/// up in Google Photos and other gallery apps. On desktop it goes to the user's
+/// pictures folder under `CleanScope/`. MJPEG frames are saved as received; RGB frames
+/// (from YUY2 cameras) are encoded at [`snapshot::SNAPSHOT_JPEG_QUALITY`].
+#[tauri::command]
+async fn save_snapshot(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<snapshot::SavedSnapshot, AppError> {
+    // Copy the frame out so the lock is not held while encoding and writing.
+    let (frame, width, height) = {
+        let buffer = lock_or_err!(state.frame_buffer)?;
+        (buffer.frame.clone(), buffer.width, buffer.height)
+    };
+    let file_name = snapshot::snapshot_file_name(chrono::Local::now().naive_local());
+
+    #[cfg(target_os = "android")]
+    let sink = {
+        let _ = &app;
+        snapshot::MediaStoreSink
+    };
+    #[cfg(not(target_os = "android"))]
+    let sink = snapshot::DirectorySink::new(
+        app.path()
+            .picture_dir()
+            .map_err(|e| AppError::PathError(e.to_string()))?
+            .join(snapshot::SNAPSHOT_ALBUM),
+    );
+
+    let saved = tauri::async_runtime::spawn_blocking(move || {
+        snapshot::save_snapshot(&frame, width, height, &file_name, &sink)
+    })
+    .await
+    .map_err(|e| AppError::Task(e.to_string()))??;
+
+    log::info!(
+        "Saved snapshot {} ({} bytes) to {}",
+        saved.file_name,
+        saved.size,
+        saved.location
+    );
+    Ok(saved)
+}
+
 /// Get frame metadata (dimensions and format)
 #[tauri::command]
 fn get_frame_info(state: State<'_, AppState>) -> Result<FrameInfo, AppError> {
@@ -1159,6 +1214,7 @@ pub fn run() {
             get_frame,
             get_frame_info,
             dump_frame,
+            save_snapshot,
             cycle_width,
             cycle_height,
             cycle_stride,
