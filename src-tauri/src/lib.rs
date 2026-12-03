@@ -3,6 +3,7 @@
 //! This module contains the core Tauri application logic and USB camera handling.
 
 mod capture;
+pub mod device_signal;
 pub mod frame_validation;
 pub mod replay;
 mod usb;
@@ -240,10 +241,12 @@ pub struct AppState {
     pub usb_stop_flag: Arc<std::sync::atomic::AtomicBool>,
     /// Frame validation level (cached from env var at startup, immutable)
     pub validation_level: ValidationLevel,
+    /// Last USB connection status emitted to the frontend, for `check_usb_status`
+    pub usb_status: Arc<Mutex<UsbStatus>>,
 }
 
 /// USB device connection status
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct UsbStatus {
     /// Whether a USB device is currently connected
     pub connected: bool,
@@ -324,15 +327,28 @@ fn get_build_info() -> BuildInfo {
     }
 }
 
-/// Check the current USB device status
+/// Check the current USB device status.
+///
+/// Returns the last status emitted on `usb-device-event`. The frontend calls this on
+/// startup because the initial connect event can fire before its listener is attached.
 #[tauri::command]
-fn check_usb_status() -> Result<UsbStatus, AppError> {
-    // TODO: Implement actual USB status check via JNI on Android
-    log::info!("Checking USB status");
-    Ok(UsbStatus {
-        connected: false,
-        info: None,
-    })
+fn check_usb_status(state: State<'_, AppState>) -> Result<UsbStatus, AppError> {
+    Ok(lock_or_err!(&state.usb_status)?.clone())
+}
+
+/// Store the latest USB status so `check_usb_status` can report it.
+fn record_usb_status(slot: &Mutex<UsbStatus>, connected: bool, info: Option<String>) {
+    let mut status = slot
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    *status = UsbStatus { connected, info };
+}
+
+/// Record the status in managed state, if the app has finished setup.
+fn record_app_usb_status(app: &AppHandle, connected: bool, info: Option<String>) {
+    if let Some(state) = app.try_state::<AppState>() {
+        record_usb_status(&state.usb_status, connected, info);
+    }
 }
 
 /// Cycle through available camera resolutions within the current format
@@ -996,6 +1012,7 @@ pub fn get_current_display_settings(state: &AppState) -> Result<DisplaySettings,
 
 /// Emit a USB device event to the frontend
 pub fn emit_usb_event(app: &AppHandle, connected: bool, info: Option<String>) {
+    record_app_usb_status(app, connected, info.clone());
     let _ = app.emit("usb-device-event", UsbStatus { connected, info });
 }
 
@@ -1013,6 +1030,7 @@ pub struct UsbStatusExtended {
 
 /// Emit a USB disconnect event with reason to the frontend
 pub fn emit_usb_disconnect(app: &AppHandle, reason: DisconnectReason, info: Option<String>) {
+    record_app_usb_status(app, false, info.clone());
     let _ = app.emit(
         "usb-device-event",
         UsbStatusExtended {
@@ -1149,6 +1167,7 @@ pub fn run() {
             capture_state,
             usb_stop_flag,
             validation_level,
+            usb_status: Arc::new(Mutex::new(UsbStatus::default())),
         })
         .invoke_handler(tauri::generate_handler![
             get_build_info,
@@ -1213,7 +1232,34 @@ mod command_tests {
             capture_state: Arc::new(capture::CaptureState::new()),
             usb_stop_flag: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             validation_level: ValidationLevel::default(),
+            usb_status: Arc::new(Mutex::new(UsbStatus::default())),
         }
+    }
+
+    #[test]
+    fn test_usb_status_starts_disconnected() {
+        let state = create_test_state();
+        let status = state.usb_status.lock().expect("lock").clone();
+        assert_eq!(status, UsbStatus::default());
+        assert!(!status.connected);
+    }
+
+    #[test]
+    fn test_record_usb_status_connected_then_disconnected() {
+        let state = create_test_state();
+        record_usb_status(&state.usb_status, true, Some("USB Camera (fd: 7)".into()));
+        assert_eq!(
+            *state.usb_status.lock().expect("lock"),
+            UsbStatus {
+                connected: true,
+                info: Some("USB Camera (fd: 7)".into()),
+            }
+        );
+        record_usb_status(&state.usb_status, false, None);
+        assert_eq!(
+            *state.usb_status.lock().expect("lock"),
+            UsbStatus::default()
+        );
     }
 
     /// The frontend reads `debug` from the serialized payload to decide whether to
