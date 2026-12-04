@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
   "source_document": "docs/blueprint/work-overview.md",
-  "last_updated": "2026-01-17",
+  "last_updated": "2026-12-03",
   "statistics": {
     "total_features": 18,
     "complete": 14,
-    "in_progress": 1,
-    "pending": 3,
+    "in_progress": 2,
+    "pending": 2,
     "completion_percentage": 77.8
   },
   "phases": [
@@ -143,8 +143,8 @@
         {
           "id": "F017",
           "name": "Reconnection handling",
-          "status": "pending",
-          "notes": "Auto-reconnect on device reattachment"
+          "status": "in_progress",
+          "notes": "Backoff retry plus USB_DEVICE_ATTACHED via onNewIntent wakes or starts the camera loop. Pending device verification."
         },
         {
           "id": "F018",
