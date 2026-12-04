@@ -1,5 +1,7 @@
 package com.cleanscope.app
 
+import android.content.Intent
+import android.hardware.usb.UsbManager
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
@@ -33,6 +35,20 @@ class MainActivity : TauriActivity() {
     windowInsetsController.systemBarsBehavior =
       WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
   }
+
+  // launchMode="singleTask": a camera plugged in while the app is running arrives here
+  // instead of starting a new activity.
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    // Rust reads the attached device's name from getIntent()
+    setIntent(intent)
+    if (intent.action == UsbManager.ACTION_USB_DEVICE_ATTACHED) {
+      onUsbDeviceAttached()
+    }
+  }
+
+  /** Implemented in Rust (usb.rs): starts or wakes the camera loop. */
+  private external fun onUsbDeviceAttached()
 
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)

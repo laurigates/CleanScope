@@ -54,8 +54,7 @@ pub struct StreamingContext {
 
 #[cfg(target_os = "android")]
 use jni::{
-    objects::{JClass, JObject, JValue},
-    sys::jint,
+    objects::{JObject, JValue},
     JNIEnv,
 };
 
@@ -229,11 +228,15 @@ pub fn init_usb_handler(ctx: StreamingContext) {
             );
 
             // Start the camera streaming loop in a new thread
-            std::thread::spawn(move || {
-                run_camera_loop(fd, ctx);
-            });
+            store_loop_context(&ctx);
+            if claim_camera_loop() {
+                spawn_claimed_camera_loop(fd, ctx);
+            } else {
+                log::warn!("Camera loop already running; ignoring startup fd {}", fd);
+            }
         } else {
-            log::info!("No USB device found on startup");
+            log::info!("No USB device found on startup; waiting for attach");
+            store_loop_context(&ctx);
         }
     }
 
@@ -714,6 +717,99 @@ mod reconnect_config {
     pub const BACKOFF_MULTIPLIER: f64 = 1.5;
 }
 
+/// Signalled by the Android attach callback; wakes the reconnect backoff wait.
+#[cfg(target_os = "android")]
+static DEVICE_ATTACHED: crate::device_signal::DeviceSignal =
+    crate::device_signal::DeviceSignal::new();
+
+/// True while a `run_camera_loop` thread exists (streaming or reconnecting).
+#[cfg(target_os = "android")]
+static CAMERA_LOOP_RUNNING: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Streaming context kept after setup so an attach can start a new camera loop.
+#[cfg(target_os = "android")]
+static LOOP_CONTEXT: Mutex<Option<StreamingContext>> = Mutex::new(None);
+
+#[cfg(target_os = "android")]
+fn store_loop_context(ctx: &StreamingContext) {
+    *lock_or_recover!(LOOP_CONTEXT) = Some(ctx.clone());
+}
+
+/// Claim the single camera-loop slot. Returns false if a loop already holds it.
+#[cfg(target_os = "android")]
+fn claim_camera_loop() -> bool {
+    use std::sync::atomic::Ordering;
+    CAMERA_LOOP_RUNNING
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_ok()
+}
+
+/// Releases the camera-loop slot on drop, including when the loop panics.
+#[cfg(target_os = "android")]
+struct CameraLoopSlot;
+
+#[cfg(target_os = "android")]
+impl Drop for CameraLoopSlot {
+    fn drop(&mut self) {
+        CAMERA_LOOP_RUNNING.store(false, std::sync::atomic::Ordering::Release);
+    }
+}
+
+/// Run the camera loop on a new thread. The caller must hold the slot from
+/// [`claim_camera_loop`]; it is released when the loop exits.
+#[cfg(target_os = "android")]
+fn spawn_claimed_camera_loop(fd: i32, ctx: StreamingContext) {
+    std::thread::spawn(move || {
+        let _slot = CameraLoopSlot;
+        run_camera_loop(fd, ctx);
+    });
+}
+
+/// React to an Android `USB_DEVICE_ATTACHED` intent delivered to the running app.
+#[cfg(target_os = "android")]
+fn handle_device_attached() {
+    use crate::device_signal::{attach_action, AttachAction};
+    use std::sync::atomic::Ordering;
+
+    let running = CAMERA_LOOP_RUNNING.load(Ordering::Acquire);
+    let ctx = lock_or_recover!(LOOP_CONTEXT).clone();
+
+    match attach_action(running, ctx.is_some()) {
+        AttachAction::WakeReconnect => {
+            log::info!("USB attach: waking camera loop to reconnect now");
+            DEVICE_ATTACHED.notify();
+        }
+        AttachAction::StartLoop => {
+            let Some(ctx) = ctx else { return };
+            // Claim before opening the device so two attaches cannot both open it.
+            if !claim_camera_loop() {
+                log::info!("USB attach: camera loop started elsewhere, waking it");
+                DEVICE_ATTACHED.notify();
+                return;
+            }
+            log::info!("USB attach: no camera loop running, starting one");
+            // Opening the device goes through JNI; keep it off the UI thread.
+            std::thread::spawn(move || {
+                let Some(fd) = get_usb_file_descriptor() else {
+                    log::warn!("USB attach: could not open device");
+                    drop(CameraLoopSlot);
+                    return;
+                };
+                crate::emit_usb_event(
+                    &ctx.app_handle,
+                    true,
+                    Some(format!("USB Camera (fd: {})", fd)),
+                );
+                spawn_claimed_camera_loop(fd, ctx);
+            });
+        }
+        AttachAction::Ignore => {
+            log::info!("USB attach before app setup finished; startup will open the device");
+        }
+    }
+}
+
 /// Run the camera streaming loop with restart and reconnection support
 /// This outer loop handles:
 /// - Restart requests (e.g., when user changes video format)
@@ -728,7 +824,11 @@ fn run_camera_loop(initial_fd: i32, ctx: StreamingContext) {
     let mut current_fd = initial_fd;
     let mut disconnect_reason: Option<DisconnectReason> = None;
     let mut reconnect_attempt: u32 = 0;
-    let mut current_delay_ms = INITIAL_DELAY_MS;
+    let mut backoff = crate::device_signal::Backoff::new(
+        std::time::Duration::from_millis(INITIAL_DELAY_MS),
+        std::time::Duration::from_millis(MAX_DELAY_MS),
+        BACKOFF_MULTIPLIER,
+    );
 
     loop {
         // Check if we should stop (app is closing)
@@ -743,6 +843,9 @@ fn run_camera_loop(initial_fd: i32, ctx: StreamingContext) {
             config.restart_requested = false;
         }
 
+        // An attach seen before this fd was opened is already handled by it.
+        DEVICE_ATTACHED.clear();
+
         match run_camera_loop_inner(current_fd, &ctx) {
             Ok(StreamResult::Normal) => {
                 log::info!("Camera loop ended normally");
@@ -753,7 +856,7 @@ fn run_camera_loop(initial_fd: i32, ctx: StreamingContext) {
                 log::info!("Restarting camera loop with new settings...");
                 // Reset reconnect state on successful restart
                 reconnect_attempt = 0;
-                current_delay_ms = INITIAL_DELAY_MS;
+                backoff.reset();
                 // Small delay to let things settle
                 std::thread::sleep(std::time::Duration::from_millis(SETTLE_MS));
                 continue;
@@ -841,27 +944,22 @@ fn run_camera_loop(initial_fd: i32, ctx: StreamingContext) {
         }
 
         // Emit reconnecting status
+        let delay = backoff.next_delay();
         log::info!(
             "Reconnection attempt {} (delay: {}ms)",
             reconnect_attempt,
-            current_delay_ms
+            delay.as_millis()
         );
         crate::emit_usb_reconnecting(
             &ctx.app_handle,
             reconnect_attempt,
             MAX_ATTEMPTS,
-            Some(format!(
-                "Waiting {}s before retry...",
-                current_delay_ms / 1000
-            )),
+            Some(format!("Waiting {}s before retry...", delay.as_secs())),
         );
 
-        // Wait with exponential backoff
-        let delay = std::time::Duration::from_millis(current_delay_ms);
-        let start = std::time::Instant::now();
-        while start.elapsed() < delay {
-            // Check stop flag during wait
-            if ctx.stop_flag.load(std::sync::atomic::Ordering::Relaxed) {
+        // Wait with exponential backoff; an Android attach intent cuts the wait short
+        match DEVICE_ATTACHED.wait(delay, &ctx.stop_flag) {
+            crate::device_signal::WaitOutcome::Stopped => {
                 log::info!("Stop flag set during reconnection wait");
                 crate::emit_usb_reconnect_stopped(
                     &ctx.app_handle,
@@ -869,13 +967,12 @@ fn run_camera_loop(initial_fd: i32, ctx: StreamingContext) {
                 );
                 return;
             }
-            std::thread::sleep(std::time::Duration::from_millis(SETTLE_MS));
-        }
-
-        // Increase delay for next attempt (exponential backoff)
-        current_delay_ms = ((current_delay_ms as f64) * BACKOFF_MULTIPLIER) as u64;
-        if current_delay_ms > MAX_DELAY_MS {
-            current_delay_ms = MAX_DELAY_MS;
+            crate::device_signal::WaitOutcome::Attached => {
+                log::info!("USB attach signalled, retrying immediately");
+                // Give usbfs a moment to finish enumerating the device
+                std::thread::sleep(std::time::Duration::from_millis(SETTLE_MS));
+            }
+            crate::device_signal::WaitOutcome::TimedOut => {}
         }
 
         // Try to get a new file descriptor
@@ -905,7 +1002,7 @@ fn run_camera_loop(initial_fd: i32, ctx: StreamingContext) {
                 // Reset reconnection state
                 current_fd = new_fd;
                 reconnect_attempt = 0;
-                current_delay_ms = INITIAL_DELAY_MS;
+                backoff.reset();
                 // Note: disconnect_reason will be set by the next disconnection event
 
                 // Continue the loop to start streaming with new fd
@@ -2291,29 +2388,20 @@ fn replay_frame_loop(
     );
 }
 
-/// JNI callback for USB device attached events
-/// This is called from Java when Android detects a USB device attachment
+/// JNI callback for USB device attached events.
+///
+/// Called from `MainActivity.onNewIntent` when a `USB_DEVICE_ATTACHED` intent reaches the
+/// running app (`launchMode="singleTask"`). Detach needs no callback: libusb reports
+/// `LIBUSB_TRANSFER_NO_DEVICE` and the stream ends with `StopReason::DeviceUnplugged`.
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_com_cleanscope_app_MainActivity_onUsbDeviceAttached(
     _env: JNIEnv,
-    _class: JClass,
-    fd: jint,
+    _this: JObject,
 ) {
-    log::info!("USB Device Attached via JNI, fd: {}", fd);
-
-    // TODO: Notify the main app about the new device
-    // This would trigger the camera initialization
-}
-
-/// JNI callback for USB device detached events
-#[cfg(target_os = "android")]
-#[no_mangle]
-pub extern "system" fn Java_com_cleanscope_app_MainActivity_onUsbDeviceDetached(
-    _env: JNIEnv,
-    _class: JClass,
-) {
-    log::info!("USB Device Detached via JNI");
-
-    // TODO: Stop the camera stream and clean up resources
+    log::info!("USB device attached (intent)");
+    // A panic must not unwind across the JNI boundary.
+    if std::panic::catch_unwind(handle_device_attached).is_err() {
+        log::error!("Panic while handling USB attach");
+    }
 }
