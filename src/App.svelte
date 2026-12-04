@@ -16,6 +16,7 @@ import type {
   ConnectionStatus,
   ReconnectStatus,
   ResolutionInfo,
+  SavedSnapshot,
   UsbError,
   UsbStatusEvent,
   UsbStatusExtended,
@@ -34,6 +35,13 @@ let reconnectMessage = $state<string | null>(null);
 let frameCount = $state<number>(0);
 let buildInfo = $state<BuildInfo | null>(null);
 let captureResult = $state<CaptureResult | null>(null);
+
+// Save photo: enabled once a frame is on screen; the notice hides itself.
+const SAVE_NOTICE_MS = 4000;
+let isSavingPhoto = $state<boolean>(false);
+let savedPhoto = $state<SavedSnapshot | null>(null);
+let savedNoticeTimeoutId: ReturnType<typeof setTimeout> | null = null;
+const canSavePhoto = $derived(connectionStatus === "connected" && frameCount > 0);
 
 // Display settings for debugging (width, height, stride)
 let widthSetting = $state<string>("W:Auto");
@@ -261,6 +269,9 @@ onDestroy(() => {
   if (resolutionTimeoutId !== null) {
     clearTimeout(resolutionTimeoutId);
   }
+  if (savedNoticeTimeoutId !== null) {
+    clearTimeout(savedNoticeTimeoutId);
+  }
   ctx = null;
 });
 
@@ -390,6 +401,24 @@ async function cycleVideoFormat() {
   }
 }
 
+async function savePhoto() {
+  if (!canSavePhoto || isSavingPhoto) return;
+  isSavingPhoto = true;
+  try {
+    savedPhoto = await invoke<SavedSnapshot>("save_snapshot");
+    if (savedNoticeTimeoutId !== null) clearTimeout(savedNoticeTimeoutId);
+    savedNoticeTimeoutId = setTimeout(() => {
+      savedPhoto = null;
+      savedNoticeTimeoutId = null;
+    }, SAVE_NOTICE_MS);
+  } catch (e) {
+    savedPhoto = null;
+    errorMessage = `Failed to save photo: ${e}`;
+  } finally {
+    isSavingPhoto = false;
+  }
+}
+
 async function captureFrame() {
   try {
     captureResult = await invoke<CaptureResult>("dump_frame");
@@ -435,6 +464,9 @@ async function captureFrame() {
       {resolutionInfo}
       {connectionStatus}
       {isCyclingResolution}
+      {canSavePhoto}
+      {isSavingPhoto}
+      onsavephoto={savePhoto}
       oncyclewidth={cycleWidth}
       oncycleheight={cycleHeight}
       oncyclestride={cycleStride}
@@ -450,6 +482,12 @@ async function captureFrame() {
         {captureResult}
         ondismiss={() => captureResult = null}
       />
+    {/if}
+
+    {#if savedPhoto}
+      <div class="saved-notice" role="status">
+        Saved to Pictures/CleanScope: {savedPhoto.file_name}
+      </div>
     {/if}
 
     {#if errorMessage}
@@ -514,6 +552,21 @@ async function captureFrame() {
     justify-content: space-between;
     align-items: center;
     font-size: 0.875rem;
+  }
+
+  .saved-notice {
+    position: fixed;
+    top: max(1rem, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 2rem);
+    background: rgba(17, 17, 17, 0.9);
+    border: 1px solid #4ade80;
+    color: white;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
   }
 
   .error-banner button {

@@ -160,35 +160,100 @@ export interface MockBuildInfo {
 }
 
 /**
+ * Optional behaviour for {@link mockTauriBackend}.
+ */
+export interface MockBackendOptions {
+  /** Answer for `check_usb_status`; defaults to disconnected. */
+  connected?: boolean;
+  /**
+   * Extra command answers. A value of `{ reject: "msg" }` makes the command reject with
+   * that message; anything else is returned as-is.
+   */
+  commands?: Record<string, unknown>;
+}
+
+/**
  * Install a minimal Tauri IPC stub before the app loads, so the frontend can be
  * exercised against the vite dev server without the Rust backend.
  *
- * Only the commands the app calls on mount are answered; any other command rejects.
+ * Only the commands the app calls on mount (plus `options.commands`) are answered;
+ * any other command rejects. Every invoked command name is recorded in
+ * `window.__invokedCommands`, and `window.__emitTauriEvent(name, payload)` delivers
+ * an event to the app's listeners.
  */
-export async function mockTauriBackend(page: Page, buildInfo: MockBuildInfo): Promise<void> {
-  await page.addInitScript((info) => {
-    let nextId = 1;
-    Object.assign(window, {
-      __TAURI_INTERNALS__: {
-        transformCallback: () => nextId++,
-        invoke: async (cmd: string) => {
-          switch (cmd) {
-            case "plugin:event|listen":
-              return nextId++;
-            case "plugin:event|unlisten":
-              return null;
-            case "get_build_info":
-              return info;
-            case "check_usb_status":
-              return { connected: false };
-            case "get_video_format":
-              return "FMT:Auto";
-            default:
-              throw new Error(`unmocked Tauri command: ${cmd}`);
+export async function mockTauriBackend(
+  page: Page,
+  buildInfo: MockBuildInfo,
+  options: MockBackendOptions = {},
+): Promise<void> {
+  await page.addInitScript(
+    ({ info, connected, commands }) => {
+      let nextId = 1;
+      const callbacks = new Map<number, (event: unknown) => void>();
+      const listeners = new Map<string, number[]>();
+      const invoked: string[] = [];
+      Object.assign(window, {
+        __invokedCommands: invoked,
+        __emitTauriEvent: (event: string, payload: unknown) => {
+          for (const id of listeners.get(event) ?? []) {
+            callbacks.get(id)?.({ event, id, payload });
           }
         },
-      },
-      __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
-    });
-  }, buildInfo);
+        __TAURI_INTERNALS__: {
+          transformCallback: (callback: (event: unknown) => void) => {
+            const id = nextId++;
+            callbacks.set(id, callback);
+            return id;
+          },
+          invoke: async (cmd: string, args: { event?: string; handler?: number } = {}) => {
+            invoked.push(cmd);
+            if (cmd in commands) {
+              const answer = commands[cmd] as { reject?: string } | undefined;
+              if (answer && typeof answer === "object" && "reject" in answer) {
+                throw answer.reject;
+              }
+              return answer;
+            }
+            switch (cmd) {
+              case "plugin:event|listen":
+                if (args.event && args.handler !== undefined) {
+                  listeners.set(args.event, [...(listeners.get(args.event) ?? []), args.handler]);
+                }
+                return args.handler ?? nextId++;
+              case "plugin:event|unlisten":
+                return null;
+              case "get_build_info":
+                return info;
+              case "check_usb_status":
+                return connected ? { connected: true, info: "Mock camera" } : { connected: false };
+              case "get_video_format":
+                return "FMT:Auto";
+              default:
+                throw new Error(`unmocked Tauri command: ${cmd}`);
+            }
+          },
+        },
+        __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => {} },
+      });
+    },
+    { info: buildInfo, connected: options.connected ?? false, commands: options.commands ?? {} },
+  );
+}
+
+/**
+ * Deliver one 2x2 RGB frame to the app, as the backend's `frame-ready` event would.
+ * Needs `get_frame` answered with an RGB buffer, see {@link RGB_2X2_FRAME}.
+ */
+export async function emitFrame(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (window as unknown as { __emitTauriEvent: (e: string, p: unknown) => void }).__emitTauriEvent(
+      "frame-ready",
+      { width: 2, height: 2, format: "rgb" },
+    );
+  });
+}
+
+/** Commands invoked so far through the stub installed by {@link mockTauriBackend}. */
+export async function invokedCommands(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as unknown as { __invokedCommands: string[] }).__invokedCommands);
 }

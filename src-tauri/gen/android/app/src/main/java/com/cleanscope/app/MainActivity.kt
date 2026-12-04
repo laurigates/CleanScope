@@ -21,6 +21,14 @@ class MainActivity : TauriActivity() {
     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
   }
 
+  /**
+   * Saves a snapshot JPEG to the gallery. Called from Rust over JNI
+   * (`snapshot::MediaStoreSink`); kept by proguard-rules.pro for minified builds.
+   */
+  @Suppress("unused")
+  fun saveJpegToGallery(jpeg: ByteArray, displayName: String): String =
+    GallerySaver.save(this, jpeg, displayName)
+
   private fun enableImmersiveMode() {
     // Allow content to extend under system bars
     WindowCompat.setDecorFitsSystemWindows(window, false)

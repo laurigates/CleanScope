@@ -19,3 +19,8 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Called from Rust over JNI (src-tauri/src/snapshot.rs, MediaStoreSink); R8 cannot see the call.
+-keepclassmembers class com.cleanscope.app.MainActivity {
+    public java.lang.String saveJpegToGallery(byte[], java.lang.String);
+}
