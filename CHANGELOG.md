@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.0](https://github.com/laurigates/CleanScope/compare/clean-scope-v0.6.1...clean-scope-v0.7.0) (2026-12-05)
+
+
+### Features
+
+* save the current frame as a photo to the gallery ([#145](https://github.com/laurigates/CleanScope/issues/145)) ([4d37a4c](https://github.com/laurigates/CleanScope/commit/4d37a4c77618395c9a28904468151d305c5cd7e0))
+* **usb:** reconnect immediately when the camera is plugged back in ([#144](https://github.com/laurigates/CleanScope/issues/144)) ([5f04350](https://github.com/laurigates/CleanScope/commit/5f043509434f34ddfe5bdc1f8016fd3969470c9b))
+
+
+### Bug Fixes
+
+* **build:** gate Android link libs on CARGO_CFG_TARGET_OS ([#143](https://github.com/laurigates/CleanScope/issues/143)) ([4d2c463](https://github.com/laurigates/CleanScope/commit/4d2c46317ea92755706292c1c28bbdbc618cfe63)), closes [#132](https://github.com/laurigates/CleanScope/issues/132)
+
 ## [0.6.1](https://github.com/laurigates/CleanScope/compare/clean-scope-v0.6.0...clean-scope-v0.6.1) (2026-11-13)
 
 
