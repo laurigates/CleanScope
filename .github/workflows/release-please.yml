@@ -12,17 +12,14 @@ permissions:
 jobs:
   release-please:
     name: Release Please
-    # Pure GitHub-API job (no build) — 1-CPU slim runner is 3x cheaper.
-    runs-on: ubuntu-slim
-    outputs:
-      release_created: ${{ steps.release.outputs.release_created }}
-      tag_name: ${{ steps.release.outputs.tag_name }}
-    steps:
-      - uses: googleapis/release-please-action@v4
-        id: release
-        with:
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
+    # Authenticates as the release-please App (credentials pushed by gitops,
+    # release_please = true), so release PRs start pull_request workflows.
+    # GITHUB_TOKEN-opened PRs start none. The reusable runs on ubuntu-slim.
+    uses: laurigates/.github/.github/workflows/reusable-release-please.yml@main
+    with:
+      app-id: ${{ vars.RELEASE_PLEASE_APP_ID }}
+    secrets:
+      APP_PRIVATE_KEY: ${{ secrets.RELEASE_PLEASE_PRIVATE_KEY }}
 
   build:
     name: Build Android AAB
