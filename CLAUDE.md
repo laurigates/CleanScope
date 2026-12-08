@@ -191,6 +191,8 @@ Camera → UVC Negotiation → Isochronous USB → Frame Assembly → Validation
 | Add USB device support | `src-tauri/gen/android/.../res/xml/device_filter.xml` - add vendor/product IDs |
 | UI changes | `src/App.svelte` |
 | Save photo (gallery) | `src-tauri/src/snapshot.rs` (encode + sinks), `MainActivity.saveJpegToGallery` → `GallerySaver.kt` (MediaStore) |
+| Store listing, contact details, graphics | `play.toml`, `fastlane/metadata/android/<lang>/` (pushed by `play-listing.yml`; never edit the Play Console) |
+| Release notes on Play | `CHANGELOG.md` entries (release-please); preview with `just play whatsnew` |
 | JNI callbacks | `src-tauri/src/usb.rs` - `Java_com_cleanscope_app_MainActivity_*` functions |
 
 ## Platform Considerations

@@ -1,0 +1,55 @@
+name: Setup Tauri Android
+description: >-
+  Java and Node from .mise.toml, Android SDK packages and NDK, the Rust toolchain from
+  rust-toolchain.toml with Android targets, and npm dependencies. Shared by the debug
+  build and the release bundle so the two cannot drift.
+
+inputs:
+  rust-targets:
+    description: Space-separated Rust Android targets.
+    default: aarch64-linux-android
+
+outputs:
+  ndk-path:
+    description: NDK root, for NDK_HOME.
+    value: ${{ steps.ndk.outputs.ndk-path }}
+
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      with:
+        install: true
+        cache: true
+
+    - name: Android SDK packages
+      shell: bash
+      run: |
+        yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+          "build-tools;34.0.0" \
+          "platforms;android-36" >/dev/null
+
+    - name: Android NDK
+      id: ndk
+      uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1.6.0
+      with:
+        ndk-version: r28c
+        add-to-path: false
+
+    - name: Rust toolchain and Android targets
+      # rustup with no arguments installs the toolchain pinned in rust-toolchain.toml.
+      shell: bash
+      env:
+        RUST_TARGETS: ${{ inputs.rust-targets }}
+      run: |
+        rustup toolchain install
+        # shellcheck disable=SC2086
+        rustup target add $RUST_TARGETS
+
+    - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      with:
+        workspaces: src-tauri
+
+    - name: npm dependencies
+      shell: bash
+      run: npm ci

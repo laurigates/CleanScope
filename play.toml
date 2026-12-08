@@ -1,0 +1,25 @@
+# Google Play store presence for CleanScope. This file and fastlane/metadata/android/
+# are the source of truth: CI pushes them to the Play Console (play-listing.yml) and
+# `playctl diff` reports anything changed in the console by hand.
+# Tool: android-play-plugin (laurigates/claude-plugins), `just play --help`.
+
+package = "com.cleanscope.app"
+metadata_dir = "fastlane/metadata/android"
+changelog = "CHANGELOG.md"
+manifest = "src-tauri/gen/android/app/src/main/AndroidManifest.xml"
+
+[details]
+default_language = "en-GB"
+contact_website = "https://laurigates.github.io/CleanScope/"
+# contact_email and contact_phone are left to the console until imported:
+# `just play pull` prints the console values as DETAIL lines to copy here.
+
+[release]
+track = "internal"
+status = "completed"
+bundle = "src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab"
+mapping = "src-tauri/gen/android/app/build/outputs/mapping/universalRelease/mapping.txt"
+
+[whatsnew]
+# CHANGELOG entries with these scopes are left out of the Play release notes.
+exclude_scopes = ["build", "ci", "deps", "release", "play-store", "docs", "test", "chore", "claude"]

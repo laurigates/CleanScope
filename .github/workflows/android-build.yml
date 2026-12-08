@@ -14,6 +14,9 @@ on:
       - 'rust-toolchain.toml'
       - 'package.json'
       - 'package-lock.json'
+      - '.mise.toml'
+      - '.github/actions/setup-tauri-android/**'
+      - '.github/workflows/android-bundle.yml'
       - 'scripts/check-elf-alignment.sh'
       - '.github/workflows/android-build.yml'
       - '.github/workflows/android-release.yml'
@@ -31,54 +34,18 @@ jobs:
     name: Android debug build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup Java
-        uses: actions/setup-java@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          java-version: '17.0.21+9'
-          distribution: temurin
+          persist-credentials: false
 
-      - name: Setup Android SDK components
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
-            "build-tools;34.0.0" \
-            "platforms;android-36"
-
-      - name: Setup Android NDK
-        uses: nttld/setup-ndk@v1
-        id: setup-ndk
-        with:
-          ndk-version: r28c
-          add-to-path: false
-
-      - name: Install Rust toolchain
-        # Runners ship rustup; with no arguments this installs the toolchain
-        # pinned in rust-toolchain.toml, including its components.
-        run: rustup toolchain install
-
-      - name: Add Android Rust target
-        run: rustup target add aarch64-linux-android
-
-      - name: Cache Rust build
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '20'
-          cache: npm
-
-      - name: Install npm dependencies
-        run: npm ci
+      - id: setup
+        uses: ./.github/actions/setup-tauri-android
 
       # One ABI and a debug-signed APK: no keystore, no Play upload.
       - name: Build Android debug APK
         run: npm run tauri android build -- --debug --apk --target aarch64 --ci
         env:
-          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+          NDK_HOME: ${{ steps.setup.outputs.ndk-path }}
 
       - name: Check 16 KB page alignment of native libraries
         run: scripts/check-elf-alignment.sh src-tauri/gen/android/app/build/outputs
