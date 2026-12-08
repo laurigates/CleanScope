@@ -24,7 +24,10 @@ runs:
 
     - name: Android SDK packages
       shell: bash
+      # Composite bash steps run with pipefail, and `yes` dies of SIGPIPE once
+      # sdkmanager stops reading; only sdkmanager's exit status matters here.
       run: |
+        set +o pipefail
         yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
           "build-tools;34.0.0" \
           "platforms;android-36" >/dev/null
