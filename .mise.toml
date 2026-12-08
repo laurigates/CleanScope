@@ -1,2 +1,6 @@
+# Toolchain versions for local development and CI (jdx/mise-action reads this file).
+# Rust comes from rust-toolchain.toml; the Android NDK and SDK packages from
+# .github/actions/setup-tauri-android/action.yml.
 [tools]
 java = "temurin-17.0.21+9"
+node = "24.23.0"
