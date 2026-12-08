@@ -14,13 +14,13 @@ on:
       track:
         description: Play track
         type: choice
-        options: [internal, alpha, beta, production]
-        default: internal
+        options: [play.toml, internal, alpha, beta, production]
+        default: play.toml
       release-status:
         description: Release status (draft while the app has never been rolled out)
         type: choice
-        options: [completed, draft]
-        default: completed
+        options: [play.toml, completed, draft]
+        default: play.toml
 
 permissions:
   contents: read
@@ -32,6 +32,6 @@ jobs:
     uses: ./.github/workflows/android-bundle.yml
     with:
       publish: ${{ inputs.publish }}
-      track: ${{ inputs.track }}
-      release-status: ${{ inputs.release-status }}
+      track: ${{ inputs.track != 'play.toml' && inputs.track || '' }}
+      release-status: ${{ inputs.release-status != 'play.toml' && inputs.release-status || '' }}
     secrets: inherit

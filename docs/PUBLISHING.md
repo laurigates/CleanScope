@@ -150,7 +150,7 @@ In the repository Settings → Secrets and variables → Actions, add:
 
 ### Manual (workflow_dispatch)
 
-Trigger `android-release.yml` manually (`gh workflow run android-release.yml -f track=internal`) to rerun a failed publish. Play rejects a versionCode it already has, so this cannot re-publish a version that went through.
+Trigger `android-release.yml` manually (`gh workflow run android-release.yml`; track and status default to `play.toml`) to rerun a failed publish. Play rejects a versionCode it already has, so this cannot re-publish a version that went through.
 
 ### Promoting to Higher Tracks
 

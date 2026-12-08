@@ -21,17 +21,24 @@ jobs:
     name: Play Store status
     runs-on: ubuntu-slim
     timeout-minutes: 10
+    env:
+      HAS_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
+      - name: No Play credentials
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set; skipping."
+
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
 
       - name: Collect Play status
-        uses: laurigates/claude-plugins/android-play-plugin@5f0d284da988e96c4799b9df1689b563aa2fb483 # android-play-plugin
+        if: env.HAS_KEY == 'true'
+        uses: laurigates/claude-plugins/android-play-plugin@c63fece80869ceae53c89ac9b4e8c21c0196e7d6 # android-play-plugin
         with:
           service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           args: status --markdown --summary ${{ runner.temp }}/summary.md
 
       - name: Job summary
-        if: always()
+        if: always() && env.HAS_KEY == 'true'
         run: cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
