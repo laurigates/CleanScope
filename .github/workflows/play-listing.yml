@@ -43,20 +43,20 @@ jobs:
         run: echo "::notice::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set; validating only."
 
       - name: Validate
-        uses: laurigates/claude-plugins/android-play-plugin@8963a3bb127b4a4f34404b6d6f5b144a50aa69f6 # android-play-plugin
+        uses: laurigates/claude-plugins/android-play-plugin@19f1414a94a41e5029313c350d8caa9e1444d67b # android-play-plugin
         with:
           args: validate
 
       - name: Plan (dry run)
         if: github.event_name == 'pull_request' && env.HAS_KEY == 'true'
-        uses: laurigates/claude-plugins/android-play-plugin@8963a3bb127b4a4f34404b6d6f5b144a50aa69f6 # android-play-plugin
+        uses: laurigates/claude-plugins/android-play-plugin@19f1414a94a41e5029313c350d8caa9e1444d67b # android-play-plugin
         with:
           service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           args: push --dry-run
 
       - name: Push to Play Console
         if: github.event_name != 'pull_request' && env.HAS_KEY == 'true'
-        uses: laurigates/claude-plugins/android-play-plugin@8963a3bb127b4a4f34404b6d6f5b144a50aa69f6 # android-play-plugin
+        uses: laurigates/claude-plugins/android-play-plugin@19f1414a94a41e5029313c350d8caa9e1444d67b # android-play-plugin
         with:
           service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           args: push

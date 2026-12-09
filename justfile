@@ -356,6 +356,7 @@ play-console-setup:
 # Uses $PLAYCTL, else the plugin from the laurigates-claude-plugins marketplace checkout.
 # Credentials: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, PLAY_KEY_FILE or gcloud ADC.
 # Run playctl against play.toml (validate, whatsnew, diff, push, pull, upload, promote, status)
+[positional-arguments]
 play *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -368,7 +369,7 @@ play *args:
     if [[ -z "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" && -z "${PLAY_KEY_FILE:-}" && -f service-account-play.json ]]; then
         export PLAY_KEY_FILE=service-account-play.json
     fi
-    uv run --script "$playctl" {{args}}
+    uv run --script "$playctl" "$@"
 
 # Google Play publishing state, drift and policy deadlines (Markdown)
 play-status:
