@@ -36,7 +36,7 @@ jobs:
 
       - name: Collect Play status
         if: env.HAS_KEY == 'true'
-        uses: laurigates/claude-plugins/android-play-plugin@19f1414a94a41e5029313c350d8caa9e1444d67b # android-play-plugin
+        uses: laurigates/claude-plugins/android-play-plugin@d077e46d538dac91c311fb6fd8f60f78d82145fc # android-play-plugin
         with:
           service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           args: status --markdown --summary ${{ runner.temp }}/summary.md
