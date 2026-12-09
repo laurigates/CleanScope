@@ -123,7 +123,7 @@ jobs:
         run: echo "version=$(jq -r '."."' .release-please-manifest.json)" >> "$GITHUB_OUTPUT"
 
       - name: Upload to Google Play
-        uses: laurigates/claude-plugins/android-play-plugin@c63fece80869ceae53c89ac9b4e8c21c0196e7d6 # android-play-plugin
+        uses: laurigates/claude-plugins/android-play-plugin@8963a3bb127b4a4f34404b6d6f5b144a50aa69f6 # android-play-plugin
         with:
           service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
           args: >-
