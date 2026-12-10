@@ -52,66 +52,28 @@ Version files updated automatically by release-please:
 
 ## Prerequisites (One-Time Setup)
 
-### 1. Generate Android Upload Keystore
+The generic steps, with the command or Console page for each, are in the
+android-play-plugin's
+[docs/LIFECYCLE.md](https://github.com/laurigates/claude-plugins/blob/main/android-play-plugin/docs/LIFECYCLE.md).
+`just play-doctor` checks every step that can be checked and lists the Console-only ones.
 
-Run locally and keep `upload-keystore.jks` secure — **never commit it**.
+| Step | CleanScope value / command |
+|---|---|
+| App | `com.cleanscope.app`, en-GB |
+| Upload key | `upload-keystore.jks`, alias `upload`. `just keystore generate\|secrets\|verify\|backup --to DIR`; password in Keychain service `cleanscope-upload-keystore` |
+| Local release build | `just keystore-properties /abs/path/upload-keystore.jks`, then `npm run tauri android build -- --aab` |
+| Service account | `github-play-deploy@cleanscope-play.iam.gserviceaccount.com` (shared with Catchpad), one key per repo. `just sa-key list\|rotate\|prune` |
+| SA grants | `play.toml` `[[access]]`; `just play access` shows drift, `--apply` fixes it |
+| Privacy policy | `docs/privacy-policy.html` → pages.yml → `play.toml` `[policy]` |
 
-```bash
-keytool -genkeypair -v \
-  -keystore upload-keystore.jks \
-  -alias upload \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=CleanScope, O=CleanScope, C=FI"
+### GitHub Secrets
 
-# Encode for GitHub secret
-base64 -i upload-keystore.jks | pbcopy   # macOS — copies to clipboard
-```
-
-Store `upload-keystore.jks` in a secure location (password manager or encrypted backup). If lost, you cannot update the app on Play Store.
-
-### 2. Google Play Console Setup
-
-1. Create a [Google Play Developer account](https://play.google.com/console) ($25 one-time fee) if not already done.
-2. Create the app with package name `com.cleanscope.app`.
-3. **Upload the first AAB manually** — the Play Store API can only update existing apps, not create new ones.
-
-Build and upload the first AAB locally:
-
-```bash
-# Create a keystore.properties at src-tauri/gen/android/keystore.properties
-cat > src-tauri/gen/android/keystore.properties << EOF
-keyAlias=upload
-password=<your-keystore-password>
-storeFile=/absolute/path/to/upload-keystore.jks
-EOF
-
-# Build the AAB
-npm run tauri android build -- --aab
-
-# The AAB is at:
-# src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab
-```
-
-Upload this AAB through Play Console → Testing → Internal testing → Create new release.
-
-### 3. Google Cloud Service Account
-
-1. Go to [Google Cloud Console](https://console.cloud.google.com) → IAM & Admin → Service Accounts.
-2. Create a service account (e.g., `github-play-deploy`).
-3. Create a JSON key for the service account and download it.
-4. In Play Console: Setup → API access → link to your Google Cloud project.
-5. In Play Console: Users and permissions → Invite new users → enter the service account email → grant, for CleanScope: **View app information**, **Release apps to testing tracks** and **Manage store presence** (listing sync). Verify with `just play-status` — a 403 means this step is missing.
-
-### 4. GitHub Secrets
-
-In the repository Settings → Secrets and variables → Actions, add:
-
-| Secret | Value |
-|--------|-------|
-| `ANDROID_KEY_BASE64` | Output of `base64 -i upload-keystore.jks` |
-| `ANDROID_KEY_ALIAS` | `upload` |
-| `ANDROID_KEY_PASSWORD` | Password chosen during keytool |
-| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Full contents of the service account JSON key file |
+| Secret | Value | Set by |
+|--------|-------|--------|
+| `ANDROID_KEY_BASE64` | base64 of `upload-keystore.jks` | `just keystore secrets` |
+| `ANDROID_KEY_ALIAS` | `upload` | `just keystore secrets` |
+| `ANDROID_KEY_PASSWORD` | keystore password | `just keystore secrets` |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | service-account JSON key | `just sa-key rotate` (also sets variable `GOOGLE_PLAY_SA_KEY_ID`) |
 
 ## Workflow Files
 

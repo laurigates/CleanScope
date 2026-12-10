@@ -38,7 +38,7 @@ between `play.toml` / `fastlane/metadata/android/` and the console.
 1. **Invite the CI service account** (`github-play-deploy@cleanscope-play.iam.gserviceaccount.com`)
    in Play Console → Users and permissions with *View app information*,
    *Release apps to testing tracks* and *Manage store presence* for CleanScope
-   (`just play-console-setup`). Until this is done every upload fails with
+   (`just play access --apply`, or by hand). Until this is done every upload fails with
    `The caller does not have permission` — the v0.4.0 and v0.5.0 publish jobs
    and the listing-sync job all failed this way, which is why the internal
    track is still on 0.3.0.
