@@ -1,130 +1,37 @@
-name: Android Release
+name: Android Release (manual)
 
+# Rebuild and re-upload without a version bump: a failed publish, a first upload
+# (publish=false, then upload the artifact in Play Console), or a different track.
+# A versionCode Play already has is rejected, so a re-upload of a published version
+# fails by design. Listing changes go through play-listing.yml, not here.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'fastlane/metadata/**'
+    inputs:
+      publish:
+        description: Upload to Google Play (false = only build the signed AAB artifact)
+        type: boolean
+        default: true
+      track:
+        description: Play track
+        type: choice
+        options: [play.toml, internal, alpha, beta, production]
+        default: play.toml
+      release-status:
+        description: Release status (draft while the app has never been rolled out)
+        type: choice
+        options: [play.toml, completed, draft]
+        default: play.toml
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build Android AAB
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup Java
-        uses: actions/setup-java@v5
-        with:
-          java-version: '17.0.21+9'
-          distribution: temurin
-
-      - name: Setup Android SDK components
-        run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
-            "build-tools;34.0.0" \
-            "platforms;android-36"
-
-      - name: Setup Android NDK
-        uses: nttld/setup-ndk@v1
-        id: setup-ndk
-        with:
-          ndk-version: r28c
-          add-to-path: false
-
-      - name: Install Rust toolchain
-        # Runners ship rustup; with no arguments this installs the toolchain
-        # pinned in rust-toolchain.toml, including its components.
-        run: rustup toolchain install
-
-      - name: Add Android Rust targets
-        run: |
-          rustup target add \
-            aarch64-linux-android \
-            armv7-linux-androideabi \
-            i686-linux-android \
-            x86_64-linux-android
-
-      - name: Cache Rust build
-        uses: swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: '20'
-          cache: npm
-
-      - name: Install npm dependencies
-        run: npm ci
-
-      - name: Write keystore properties
-        run: |
-          echo "keyAlias=${{ secrets.ANDROID_KEY_ALIAS }}" > src-tauri/gen/android/keystore.properties
-          echo "password=${{ secrets.ANDROID_KEY_PASSWORD }}" >> src-tauri/gen/android/keystore.properties
-          base64 -d <<< "${{ secrets.ANDROID_KEY_BASE64 }}" > $RUNNER_TEMP/keystore.jks
-          echo "storeFile=$RUNNER_TEMP/keystore.jks" >> src-tauri/gen/android/keystore.properties
-
-      - name: Build Android AAB
-        run: npm run tauri android build -- --aab --ci
-        env:
-          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
-
-      - name: Check 16 KB page alignment of native libraries
-        run: scripts/check-elf-alignment.sh src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab
-
-      - name: Upload AAB artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: app-release-aab
-          path: src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab
-          retention-days: 7
-
-  publish:
-    name: Publish to Google Play
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Download AAB artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: app-release-aab
-
-      - name: Upload to Google Play internal track
-        uses: r0adkll/upload-google-play@v1
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.cleanscope.app
-          releaseFiles: app-universal-release.aab
-          track: internal
-          status: completed
-          whatsNewDirectory: distribution/whatsnew
-
-  update-listing:
-    name: Update Play Store Listing
-    runs-on: ubuntu-latest
-    if: github.event_name == 'push'
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup Ruby
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: '3.4.13'
-          bundler-cache: true
-
-      - name: Install Fastlane
-        run: gem install fastlane
-
-      - name: Sync store listing metadata
-        run: fastlane supply --metadata_path fastlane/metadata/android --skip_upload_apk --skip_upload_aab --skip_upload_images --skip_upload_screenshots
-        env:
-          SUPPLY_PACKAGE_NAME: com.cleanscope.app
-          SUPPLY_JSON_KEY_DATA: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+  bundle:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/android-bundle.yml
+    with:
+      publish: ${{ inputs.publish }}
+      track: ${{ inputs.track != 'play.toml' && inputs.track || '' }}
+      release-status: ${{ inputs.release-status != 'play.toml' && inputs.release-status || '' }}
+    secrets: inherit

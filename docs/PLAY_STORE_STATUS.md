@@ -1,9 +1,21 @@
 # Google Play Store Status
 
 Snapshot of the Play Console state for `com.cleanscope.app` and what stands
-between internal testing and production. The live, machine-readable version is
-`just play-status` (JSON) or the weekly `Play Store Status` workflow
-(`.github/workflows/play-status.yml`, job summary + `play-status` artifact).
+between internal testing and production. The live version is
+`just play-status` (Markdown; `just play status` for JSON) or the weekly `Play Store Status`
+workflow (`.github/workflows/play-status.yml`, job summary). It also reports drift
+between `play.toml` / `fastlane/metadata/android/` and the console.
+
+## Update — 2026-12-08
+
+- The CI service account works: the v0.7.0 publish job (2026-12-07) uploaded to the
+  internal track, and the weekly status run passes. Path-to-production step 1 is done.
+- Store graphics now live in `fastlane/metadata/android/en-GB/images/` and are pushed
+  by `play-listing.yml`. The icon and feature graphic are there; **phone screenshots
+  (2–8) are still missing** (`just play validate` warns).
+- The contact website is set in `play.toml` and is pushed on merge.
+- The upload uses playctl (`tracks` API, mapping file uploaded) instead of
+  `r0adkll/upload-google-play`, which settles the Node 20 / `track` annotations below.
 
 ## Snapshot — 2026-10-27 (read from Play Console)
 
@@ -76,7 +88,7 @@ The Android Publisher API v3 exposes tracks and release lifecycle states
 testers (via a throwaway edit that is deleted, never committed), and users.
 It has **no endpoint** for the dashboard checklist, Policy status, App content
 declarations, the closed-test tester count or the Inbox, so those stay manual
-Play Console checks. `scripts/play_status.py` lists them under
-`console_only_checks` in its output. Policy deadlines come from parsing the
+Play Console checks. `playctl status` lists them under
+"Not visible via API". Policy deadlines come from parsing the
 public help-centre table, flagged when an entry mentions a permission in
 `AndroidManifest.xml` or applies to all apps.

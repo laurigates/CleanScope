@@ -1,8 +1,9 @@
 name: Play Store Status
 
-# Weekly snapshot of the Google Play publishing state and upcoming policy
-# deadlines. Fails when the Play API rejects the service account, so a lost
-# Play Console permission surfaces here instead of at the next release.
+# Weekly snapshot of the Google Play publishing state: tracks and review state,
+# drift between the repo and the Play Console, and upcoming policy deadlines.
+# Fails when the Play secret is missing or the Play API rejects it, so a lost Play Console
+# permission surfaces here instead of at the next release.
 on:
   workflow_dispatch:
   schedule:
@@ -18,21 +19,28 @@ permissions:
 jobs:
   status:
     name: Play Store status
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    env:
+      HAS_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - name: No Play credentials
+        if: env.HAS_KEY != 'true'
+        run: |
+          echo "::error::GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is not set, so the next release upload would fail too."
+          exit 1
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Collect Play status
-        run: uv run scripts/play_status.py --summary "$GITHUB_STEP_SUMMARY" > play-status.json
-        env:
-          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-
-      - name: Upload status JSON
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.HAS_KEY == 'true'
+        uses: laurigates/claude-plugins/android-play-plugin@d077e46d538dac91c311fb6fd8f60f78d82145fc # android-play-plugin
         with:
-          name: play-status
-          path: play-status.json
-          retention-days: 90
+          service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          args: status --markdown --summary ${{ runner.temp }}/summary.md
+
+      - name: Job summary
+        if: always() && env.HAS_KEY == 'true'
+        run: cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

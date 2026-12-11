@@ -1,0 +1,132 @@
+name: Android bundle
+
+# Reusable: build the signed release AAB and, unless publish is false, upload it to
+# Google Play with release notes rendered from CHANGELOG.md. Called by
+# release-please.yml (on a release) and android-release.yml (manual). Package name,
+# track and release status come from play.toml.
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Upload the bundle to Google Play.
+        type: boolean
+        default: true
+      track:
+        description: Play track; empty means play.toml [release] track.
+        type: string
+        default: ''
+      release-status:
+        description: Play release status; empty means play.toml [release] status.
+        type: string
+        default: ''
+      tag:
+        description: GitHub release tag to build and attach the bundle to; empty builds the calling commit.
+        type: string
+        default: ''
+    secrets:
+      ANDROID_KEY_BASE64:
+        required: true
+      ANDROID_KEY_ALIAS:
+        required: true
+      ANDROID_KEY_PASSWORD:
+        required: true
+      GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  BUNDLE_DIR: src-tauri/gen/android/app/build/outputs
+
+jobs:
+  build:
+    name: Build signed AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # attach the bundle to the GitHub release
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          persist-credentials: false
+
+      - id: setup
+        uses: ./.github/actions/setup-tauri-android
+        with:
+          rust-targets: aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+
+      - name: Write keystore properties
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/keystore.jks"
+          {
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "password=$ANDROID_KEY_PASSWORD"
+            echo "storeFile=$RUNNER_TEMP/keystore.jks"
+          } > src-tauri/gen/android/keystore.properties
+
+      - name: Build Android AAB
+        run: npm run tauri android build -- --aab --ci
+        env:
+          NDK_HOME: ${{ steps.setup.outputs.ndk-path }}
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/keystore.jks" src-tauri/gen/android/keystore.properties
+
+      - name: Check 16 KB page alignment of native libraries
+        run: scripts/check-elf-alignment.sh "$BUNDLE_DIR/bundle/universalRelease/app-universal-release.aab"
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-release-aab
+          path: |
+            ${{ env.BUNDLE_DIR }}/bundle/universalRelease/app-universal-release.aab
+            ${{ env.BUNDLE_DIR }}/mapping/universalRelease/mapping.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach bundle to GitHub release
+        if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" "$BUNDLE_DIR/bundle/universalRelease/app-universal-release.aab" --clobber --repo "$GITHUB_REPOSITORY"
+
+  publish:
+    name: Publish to Google Play
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          persist-credentials: false
+
+      - name: Download bundle artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app-release-aab
+          path: src-tauri/gen/android/app/build/outputs
+
+      - name: Release version
+        id: version
+        run: echo "version=$(jq -r '."."' .release-please-manifest.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload to Google Play
+        uses: laurigates/claude-plugins/android-play-plugin@d077e46d538dac91c311fb6fd8f60f78d82145fc # android-play-plugin
+        with:
+          service-account-json: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          args: >-
+            upload --version ${{ steps.version.outputs.version }}
+            ${{ inputs.track && format('--track {0}', inputs.track) || '' }}
+            ${{ inputs.release-status && format('--status {0}', inputs.release-status) || '' }}

@@ -342,7 +342,7 @@ play-console-setup:
     echo "App permissions (CleanScope):"
     echo "  - View app information (read-only)   — just play-status"
     echo "  - Release apps to testing tracks     — release-please publish job"
-    echo "  - Manage store presence              — fastlane listing sync"
+    echo "  - Manage store presence              — play-listing.yml (just play push)"
     echo ""
     open "https://play.google.com/console/developers/users-and-permissions"
 
@@ -353,9 +353,27 @@ play-console-setup:
     echo "Play Console setup complete. Verify with: just play-status"
     echo "See docs/PUBLISHING.md for the full release workflow."
 
-# Report Play Store publishing state + upcoming policy deadlines (JSON; --markdown for a summary)
-play-status *args:
-    uv run scripts/play_status.py {{args}}
+# Uses $PLAYCTL, else the plugin from the laurigates-claude-plugins marketplace checkout.
+# Credentials: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, PLAY_KEY_FILE or gcloud ADC.
+# Run playctl against play.toml (validate, whatsnew, diff, push, pull, upload, promote, status)
+[positional-arguments]
+play *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    playctl="${PLAYCTL:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/android-play-plugin/scripts/playctl.py}"
+    if [[ ! -f "$playctl" ]]; then
+        echo "ERROR: playctl not found at $playctl" >&2
+        echo "Install android-play-plugin from laurigates/claude-plugins or set PLAYCTL=/path/to/playctl.py" >&2
+        exit 2
+    fi
+    if [[ -z "${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:-}" && -z "${PLAY_KEY_FILE:-}" && -f service-account-play.json ]]; then
+        export PLAY_KEY_FILE=service-account-play.json
+    fi
+    uv run --script "$playctl" "$@"
+
+# Google Play publishing state, drift and policy deadlines (Markdown)
+play-status:
+    @just play status --markdown
 
 # Install Android emulator and system image
 setup-emulator:
