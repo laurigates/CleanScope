@@ -184,8 +184,7 @@ sa-key *args:
     set -euo pipefail
     plugin="${PLAY_PLUGIN:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/android-play-plugin}"
     [[ -n "${PLAY_ACCOUNT:-}" ]] && export CLOUDSDK_CORE_ACCOUNT="$PLAY_ACCOUNT"
-    sa=$(python3 -c 'import tomllib; print(next(a["email"] for a in tomllib.load(open("play.toml","rb"))["access"] if a["email"].endswith(".iam.gserviceaccount.com")))')
-    bash "$plugin/scripts/sa-key.sh" "$@" --sa "$sa" --repo laurigates/CleanScope
+    bash "$plugin/scripts/sa-key.sh" "$@" --repo laurigates/CleanScope
 
 # Check every Play lifecycle step a machine can see
 [positional-arguments]
