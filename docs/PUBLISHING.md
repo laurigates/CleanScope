@@ -54,7 +54,7 @@ Version files updated automatically by release-please:
 
 The generic steps, with the command or Console page for each, are in the
 android-play-plugin's
-[docs/LIFECYCLE.md](https://github.com/laurigates/claude-plugins/blob/main/android-play-plugin/docs/LIFECYCLE.md).
+[docs/LIFECYCLE.md](https://github.com/laurigates/claude-plugins/blob/main/plugins/android-play-plugin/docs/LIFECYCLE.md).
 `just play-doctor` checks every step that can be checked and lists the Console-only ones.
 
 | Step | CleanScope value / command |
