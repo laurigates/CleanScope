@@ -99,27 +99,6 @@ just emulator-run
 just android-dev
 ```
 
-### USB Endoscope Testing with ADB over WiFi
-
-Most Android phones have a single USB-C port. Use ADB over WiFi to deploy and debug while the endoscope is connected:
-
-```bash
-# Step 1: Connect phone via USB, run setup
-just wifi-setup
-
-# Step 2: Unplug USB cable
-
-# Step 3: Plug endoscope into USB-C port
-
-# Step 4: Deploy and watch logs
-just endoscope-test
-```
-
-For reconnection without USB (if WiFi pairing persists):
-```bash
-just wifi-connect 192.168.0.25  # Replace with your phone's IP
-```
-
 ## Development Commands
 
 Run `just --list` to see all recipes. Key commands:
@@ -133,10 +112,11 @@ just wifi-deploy        # Build and deploy over WiFi
 
 # Testing & Quality
 just check-all          # Run all checks (lint, format, typecheck, rust)
-just lint               # Check code style (Biome)
+just lint               # Check code style and formatting (Biome)
 just lint-fix           # Fix style issues
 just typecheck          # TypeScript/Svelte type check
-npm run test:e2e        # Run Playwright E2E tests
+just test               # Rust unit tests
+just test-e2e           # Playwright E2E tests
 just rust-check         # Rust cargo check
 just rust-clippy        # Rust linter
 
@@ -147,94 +127,12 @@ just force-stop         # Stop the running app
 just launch             # Launch app without rebuilding
 ```
 
-## Architecture
+## Documentation
 
-CleanScope is built with a clean separation between frontend and backend:
-
-**Frontend** (`src/`): Svelte 5 with reactive runes syntax. Communicates with Rust backend via Tauri commands (`invoke()`) and event listeners (`listen()`).
-
-**Backend** (`src-tauri/`):
-- `lib.rs` - Tauri commands, app initialization, event emission, display settings
-- `usb.rs` - UVC negotiation, format detection, YUV→RGB conversion, frame streaming
-- `libusb_android.rs` - Low-level USB/isochronous transfers, UVC header parsing, frame assembly
-- `frame_validation.rs` - Frame corruption detection (row similarity, size, stride checks)
-
-### Android USB Flow
-
-1. USB endoscope plugged in → Android triggers `USB_DEVICE_ATTACHED` intent
-2. App auto-launches via AndroidManifest.xml intent filter
-3. Permission auto-granted via device_filter.xml USB device matching
-4. Rust backend gets file descriptor via JNI → UsbManager → UsbDeviceConnection
-5. UVC PROBE/COMMIT negotiates video format (MJPEG or YUY2) and resolution
-6. Isochronous USB transfers stream video data
-7. Frames are assembled, validated, converted to RGB, emitted to frontend
-8. Frontend renders frames on canvas at 30+ FPS
-
-### Video Pipeline
-
-```
-Endoscope → USB Transfer → Frame Assembly → Validation → YUV→RGB → Canvas
-```
-
-**For technical depth**, see:
-- [`docs/VIDEO_PIPELINE.md`](docs/VIDEO_PIPELINE.md) - Complete video processing documentation
-- [`docs/blueprint/feature-tracker.json`](docs/blueprint/feature-tracker.json) - Feature status and progress
-- [`docs/adrs/`](docs/adrs/) - Architecture Decision Records
-
-## Testing
-
-### Frontend Tests
-
-```bash
-# Run E2E tests with Playwright
-npm run test:e2e
-
-# Run with browser visible for debugging
-npm run test:e2e:headed
-```
-
-### Rust Tests
-
-Rust unit and integration tests compile and run on desktop. Android tests require additional setup:
-
-```bash
-# Run Rust tests (desktop)
-cd src-tauri && cargo test
-
-# Type-check Rust code
-just rust-check
-
-# Run clippy linter
-just rust-clippy
-```
-
-### Integration Testing
-
-Use the endoscope testing workflow to validate end-to-end behavior:
-
-```bash
-just endoscope-test
-```
-
-This builds, deploys, launches the app, and streams logs while you test with an actual endoscope.
-
-## Environment Variables
-
-### CLEANSCOPE_FRAME_VALIDATION
-
-Controls frame corruption detection strictness:
-
-| Value | Behavior |
-|-------|----------|
-| `strict` (default) | Row similarity + size + alignment checks. Detects banding and shearing. |
-| `moderate` | Size checks only (10% tolerance) |
-| `minimal` | Only massive size mismatches (2x tolerance) |
-| `off` | No validation, best performance |
-
-Usage:
-```bash
-CLEANSCOPE_FRAME_VALIDATION=moderate just android-dev
-```
+| Page | Covers |
+|---|---|
+| [Architecture](docs/architecture.md) | components, Android USB flow and the video pipeline |
+| [Development](docs/development.md) | testing with an endoscope over WiFi ADB, test suites, and environment variables |
 
 ## License
 

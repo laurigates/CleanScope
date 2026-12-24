@@ -324,9 +324,9 @@ Expected log sequence:
 
 ## Related Documentation
 
-- [ADR-001: Frame Streaming Architecture](../adr/001-frame-streaming-architecture.md)
-- [ADR-002: JPEG Decoding Strategy](../adr/002-jpeg-decoding-strategy.md)
-- [ADR-003: Resolution Negotiation Protocol](../adr/003-resolution-negotiation-protocol.md)
+- [ADR-001: Frame Streaming Architecture](../../../adrs/001-frame-streaming-architecture.md)
+- [ADR-002: JPEG Decoding Strategy](../../../adrs/002-jpeg-decoding-strategy.md)
+- [ADR-003: Resolution Negotiation Protocol](../../../adrs/003-resolution-negotiation-protocol.md)
 
 ## Android USB Documentation
 

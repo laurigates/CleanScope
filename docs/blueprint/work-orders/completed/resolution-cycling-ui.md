@@ -444,6 +444,6 @@ if result.is_err() {
 
 ## Related Documentation
 
-- [ADR-003: Resolution Negotiation Protocol](../adrs/003-resolution-negotiation-protocol.md)
-- [ADR-001: Frame Streaming Architecture](../adrs/001-frame-streaming-architecture.md)
+- [ADR-003: Resolution Negotiation Protocol](../../../adrs/003-resolution-negotiation-protocol.md)
+- [ADR-001: Frame Streaming Architecture](../../../adrs/001-frame-streaming-architecture.md)
 - [USB Video Class 1.5 Specification](https://www.usb.org/document-library/video-class-v15-document-set)
