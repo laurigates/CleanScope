@@ -76,11 +76,13 @@ jobs:
 
       - name: Run Rust tests
         working-directory: src-tauri
-        run: cargo test --verbose
+        # --locked: a Cargo.lock behind Cargo.toml fails here instead of being
+        # rewritten in the runner. Release PRs bump both files (#129).
+        run: cargo test --locked --verbose
 
       - name: Run Rust clippy
         working-directory: src-tauri
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
 
   # Frontend linting and type checking
   frontend-check:
