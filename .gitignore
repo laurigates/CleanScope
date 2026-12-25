@@ -23,9 +23,9 @@ src-tauri/gen/android/app/build/
 src-tauri/gen/android/local.properties
 
 # IDE
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
+**/.vscode/*
+!/.vscode/settings.json
+!/.vscode/extensions.json
 .idea/
 *.swp
 *.swo

@@ -32,6 +32,8 @@ repos:
     rev: v8.30.0
     hooks:
       - id: gitleaks
+        # The global `exclude` would skip this hook when a commit has only excluded files.
+        always_run: true
 
   # Biome at the version in package-lock.json, then Rust formatting and linting
   - repo: local

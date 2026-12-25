@@ -829,11 +829,14 @@ frame-stats:
     #!/usr/bin/env bash
     set -euo pipefail
     echo "=== Frame Streaming Statistics ==="
-    LOGS=$(adb logcat -d | grep -E "MJPEG frame|Received.*frames")
+    LOGS=$(adb logcat -d | grep -E "MJPEG frame|YUY2 frame" || true)
+    if [[ -z "$LOGS" ]]; then
+        echo "No frame lines in the log. Is the camera streaming?"
+        exit 0
+    fi
     echo "$LOGS" | tail -20
     echo ""
-    FRAME_COUNT=$(echo "$LOGS" | grep -oE "Received [0-9]+ frames" | tail -1)
-    echo "Latest: $FRAME_COUNT"
+    echo "Frame lines in the log: $(echo "$LOGS" | wc -l)"
 
 # ============================================================================
 # INTERNAL RECIPES
