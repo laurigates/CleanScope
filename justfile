@@ -736,9 +736,9 @@ shell:
 [group('quality')]
 check-all: lint typecheck rust-check
 
-# Run the Rust unit tests
+# Run the Rust unit tests (Tauri embeds dist/ at compile time)
 [group('quality')]
-test:
+test: build-frontend
     cd src-tauri && cargo test
 
 # Run the Playwright end-to-end tests
