@@ -122,7 +122,7 @@ The pipeline only uploads to the **internal** track. To promote:
 
 ## Caveats
 
-- **16 KB page alignment**: Google Play requires 16 KB page-size support for apps targeting Android 15+ ([Android docs](https://developer.android.com/guide/practices/page-sizes)). CI builds with NDK r28c, which links 16 KB-aligned by default, and `src-tauri/build.rs` passes `-z max-page-size=16384` for the Android library so a local build with an older NDK is aligned too. The Android build jobs fail if any packaged `.so` has a LOAD segment aligned below 16384 (`scripts/check-elf-alignment.sh`; locally `just android-check-alignment <aab|apk>`).
+- **16 KB page alignment**: Google Play requires 16 KB page-size support for apps targeting Android 15+ ([Android docs](https://developer.android.com/guide/practices/page-sizes)). CI builds with NDK r28c, which links 16 KB-aligned by default, and `src-tauri/build.rs` passes `-z max-page-size=16384` for the Android library so a local build with an older NDK is aligned too. The Android build jobs fail if any packaged `.so` has a LOAD segment aligned below 16384 (`scripts/check-elf-alignment.sh`; locally `just android-check-alignment <aab|apk>`). The pull request build also runs `zipalign -c -P 16` on the debug APK, which checks that the libraries start on a 16 KB boundary inside the archive.
 - **`build.gradle.kts` is not auto-regenerated**: Unlike `tauri.properties`, this file persists across `tauri android init` runs. Signing changes added here are safe.
 - **First upload must be manual**: See step 2 above.
 
