@@ -84,5 +84,5 @@ git push origin main:fix/issue-$1    # Push to remote feature branch
 
 ## See Also
 
-- **git-branch-pr-workflow** skill for workflow patterns
-- **test-tier-selection** skill for test strategy
+- **git-plugin:git-branch-pr-workflow** skill for workflow patterns
+- **testing-plugin:test-tier-selection** skill for test strategy

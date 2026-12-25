@@ -171,8 +171,8 @@ After consolidating findings:
 
 ## See Also
 
-- **Skill**: `code-antipatterns-analysis` - Pattern library and detailed guidance
-- **Skill**: `ast-grep-search` - ast-grep usage reference
+- **Skill**: `code-quality-plugin:code-antipatterns` - Pattern library and detailed guidance
+- **Skill**: `code-quality-plugin:ast-grep-search` - ast-grep usage reference
 - **Command**: `/code:review` - Comprehensive code review
 - **Agent**: `security-audit` - Deep security analysis
 - **Agent**: `code-refactoring` - Automated refactoring
