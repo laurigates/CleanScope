@@ -13,6 +13,7 @@ default:
 # ============================================================================
 
 # Check all prerequisites for Android development
+[group('setup')]
 check-prereqs:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -86,6 +87,7 @@ check-prereqs:
     fi
 
 # Install all prerequisites (macOS)
+[group('setup')]
 setup: setup-android-sdk setup-rust-targets
     @echo ""
     @echo "Setup complete! Restart your shell or run:"
@@ -94,6 +96,7 @@ setup: setup-android-sdk setup-rust-targets
     @echo "Then run 'just check-prereqs' to verify."
 
 # Install Android SDK and NDK via Homebrew
+[group('setup')]
 setup-android-sdk:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -131,6 +134,7 @@ setup-android-sdk:
     echo "export PATH=\"\$ANDROID_HOME/platform-tools:\$PATH\""
 
 # Install Rust Android targets
+[group('setup')]
 setup-rust-targets:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -142,18 +146,20 @@ setup-rust-targets:
     echo "Rust Android targets installed."
 
 # Play lifecycle scripts come from android-play-plugin (laurigates/claude-plugins):
-# $PLAY_plugin="${PLAY_PLUGIN:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/android-play-plugin}", else the marketplace checkout. Every step and what does it:
-# $PLAY_plugin="${PLAY_PLUGIN:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/android-play-plugin}"/docs/LIFECYCLE.md. gcloud runs as $PLAY_ACCOUNT from .env when set.
+# $PLAY_PLUGIN if set, else the marketplace checkout. Every step and what does it:
+# docs/LIFECYCLE.md there. gcloud runs as $PLAY_ACCOUNT from .env when set.
 
 # Upload key: generate | secrets | verify | backup --to DIR (password in Keychain "cleanscope-upload-keystore")
+[group('play')]
 [positional-arguments]
 keystore *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    plugin="${PLAY_PLUGIN:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/android-play-plugin}"
+    plugin="${PLAY_PLUGIN:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/plugins/android-play-plugin}"
     bash "$plugin/scripts/keystore.sh" "$@" --app cleanscope
 
 # Write keystore.properties for local release builds (gitignored)
+[group('play')]
 keystore-properties path password="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -178,30 +184,33 @@ keystore-properties path password="":
     echo "You can now run: npm run tauri android build -- --aab"
 
 # Play service-account key for this repo: list | rotate | prune [--yes]
+[group('play')]
 [positional-arguments]
 sa-key *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    plugin="${PLAY_PLUGIN:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/android-play-plugin}"
+    plugin="${PLAY_PLUGIN:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/plugins/android-play-plugin}"
     [[ -n "${PLAY_ACCOUNT:-}" ]] && export CLOUDSDK_CORE_ACCOUNT="$PLAY_ACCOUNT"
     bash "$plugin/scripts/sa-key.sh" "$@" --repo laurigates/CleanScope
 
 # Check every Play lifecycle step a machine can see
+[group('play')]
 [positional-arguments]
 play-doctor *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    plugin="${PLAY_PLUGIN:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/android-play-plugin}"
+    plugin="${PLAY_PLUGIN:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/plugins/android-play-plugin}"
     bash "$plugin/scripts/play-doctor.sh" --repo laurigates/CleanScope "$@"
 
 # Uses $PLAYCTL, else the plugin from the laurigates-claude-plugins marketplace checkout.
 # Credentials: GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, PLAY_KEY_FILE or gcloud ADC.
 # Run playctl against play.toml (validate, whatsnew, diff, push, pull, upload, promote, status)
+[group('play')]
 [positional-arguments]
 play *args:
     #!/usr/bin/env bash
     set -euo pipefail
-    playctl="${PLAYCTL:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/android-play-plugin/scripts/playctl.py}"
+    playctl="${PLAYCTL:-$HOME/.claude/plugins/marketplaces/laurigates-claude-plugins/plugins/android-play-plugin/scripts/playctl.py}"
     if [[ ! -f "$playctl" ]]; then
         echo "ERROR: playctl not found at $playctl" >&2
         echo "Install android-play-plugin from laurigates/claude-plugins or set PLAYCTL=/path/to/playctl.py" >&2
@@ -213,10 +222,12 @@ play *args:
     uv run --script "$playctl" "$@"
 
 # Google Play publishing state, drift and policy deadlines (Markdown)
+[group('play')]
 play-status:
     @just play status --markdown
 
 # Install Android emulator and system image
+[group('setup')]
 setup-emulator:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -229,6 +240,7 @@ setup-emulator:
     echo "Emulator installed. Run 'just emulator-create' to create a virtual device."
 
 # Create an Android Virtual Device for testing
+[group('setup')]
 emulator-create name="cleanscope":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -251,6 +263,7 @@ emulator-create name="cleanscope":
     echo "AVD '$AVD_NAME' created. Run 'just emulator-run' to start it."
 
 # Install npm dependencies
+[group('setup')]
 install:
     npm install
 
@@ -259,15 +272,18 @@ install:
 # ============================================================================
 
 # Run desktop development server
+[group('dev')]
 dev:
     npm run tauri:dev
 
 # Initialize or reinitialize Android project (run after changing package name/identifier)
+[group('android')]
 android-init:
     rm -rf src-tauri/gen/android
     npx tauri android init
 
 # Start Android emulator (run in separate terminal)
+[group('android')]
 emulator-run name="cleanscope":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -299,23 +315,28 @@ emulator-run name="cleanscope":
     "$SDK_ROOT/emulator/emulator" -avd "$AVD_NAME"
 
 # Run Android development (builds, installs, launches on connected device)
+[group('android')]
 android-dev: _require-android
     adb shell am force-stop com.cleanscope.app || true
     npm run tauri:android:dev
 
 # Build Android APK (debug)
+[group('android')]
 android-build: _require-android
     npm run tauri:android:build -- --debug
 
 # Build Android APK (release)
+[group('android')]
 android-release: _require-android
     npm run tauri:android:build
 
 # Check that packaged native libraries are 16 KB page-aligned (same check as CI)
+[group('android')]
 android-check-alignment artifact="src-tauri/gen/android/app/build/outputs":
     scripts/check-elf-alignment.sh "{{artifact}}"
 
 # Install APK to connected device
+[group('android')]
 android-install: _require-android
     #!/usr/bin/env bash
     set -euo pipefail
@@ -332,6 +353,7 @@ android-install: _require-android
     adb install -r "$APK"
 
 # Uninstall app from device
+[group('android')]
 android-uninstall:
     adb uninstall com.cleanscope.app || echo "App not installed"
 
@@ -340,6 +362,7 @@ android-uninstall:
 # ============================================================================
 
 # Set up ADB over WiFi for USB endoscope testing
+[group('device')]
 adb-wifi ip="":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -363,6 +386,7 @@ adb-wifi ip="":
     fi
 
 # Check ADB WiFi connection status
+[group('device')]
 wifi-status:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -414,6 +438,7 @@ wifi-status:
     fi
 
 # Connect to a known WiFi ADB device (no USB required if already paired)
+[group('device')]
 wifi-connect ip="192.168.0.25" port="5555":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -439,6 +464,7 @@ wifi-connect ip="192.168.0.25" port="5555":
     fi
 
 # Complete WiFi setup workflow (requires USB for initial setup)
+[group('device')]
 wifi-setup:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -514,6 +540,7 @@ wifi-setup:
 PHONE_IP := "192.168.0.25"
 
 # Build and deploy to WiFi-connected device
+[group('device')]
 wifi-deploy: _require-android
     #!/usr/bin/env bash
     set -euo pipefail
@@ -579,6 +606,7 @@ wifi-deploy: _require-android
     echo "To view logs: just logs"
 
 # Full USB endoscope testing workflow
+[group('device')]
 endoscope-test: _require-android
     #!/usr/bin/env bash
     set -euo pipefail
@@ -644,6 +672,7 @@ endoscope-test: _require-android
     adb logcat -s CleanScope:* RustStdoutStderr:* AndroidRuntime:E
 
 # List connected Android devices
+[group('device')]
 devices:
     adb devices -l
 
@@ -652,6 +681,7 @@ devices:
 # ============================================================================
 
 # Show USB-related logs and device info
+[group('device')]
 usb-debug:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -662,32 +692,39 @@ usb-debug:
     adb logcat -d | grep -E "(USB|UVC|libusb|CleanScope)" | tail -50
 
 # Force stop the app
+[group('device')]
 force-stop:
     adb shell am force-stop com.cleanscope.app
     @echo "App stopped"
 
 # Launch the app without rebuilding
+[group('device')]
 launch:
     adb shell am start -n com.cleanscope.app/.MainActivity
     @echo "App launched"
 
 # Uninstall and reinstall (clears app data)
+[group('device')]
 reinstall: android-uninstall android-install launch
     @echo "App reinstalled with fresh data"
 
 # Stream app logs from device
+[group('device')]
 logs:
     adb logcat -s CleanScope:* RustStdoutStderr:* AndroidRuntime:E
 
 # Stream all logs (verbose)
+[group('device')]
 logs-all:
     adb logcat
 
 # Clear device logs
+[group('device')]
 logs-clear:
     adb logcat -c
 
 # Open shell on device
+[group('device')]
 shell:
     adb shell
 
@@ -696,52 +733,78 @@ shell:
 # ============================================================================
 
 # Run all checks (lint, format, typecheck, rust)
-check-all: lint format-check typecheck rust-check
+[group('quality')]
+check-all: lint typecheck rust-check
 
-# Lint frontend code
+# Run the Rust unit tests (Tauri embeds dist/ at compile time)
+[group('quality')]
+test: build-frontend
+    cd src-tauri && cargo test
+
+# Run the Playwright end-to-end tests
+[group('quality')]
+test-e2e:
+    npm run test:e2e
+
+# Lint frontend code and check its formatting
+[group('quality')]
 lint:
     npm run lint
 
 # Fix lint issues
+[group('quality')]
 lint-fix:
     npm run lint:fix
 
 # Check formatting
+[group('quality')]
 format-check:
     npm run format:check
 
 # Format code
+[group('quality')]
 format:
     npm run format
 
 # TypeScript/Svelte type checking
+[group('quality')]
 typecheck:
     npm run check
 
 # Rust checks
+[group('quality')]
 rust-check:
     cd src-tauri && cargo check
 
 # Rust lints
+[group('quality')]
 rust-clippy:
     cd src-tauri && cargo clippy
 
 # Run all Rust checks
+[group('quality')]
 rust-all: rust-check rust-clippy
 
 # ============================================================================
 # BUILD
 # ============================================================================
 
+# Build the frontend and the desktop app
+[group('dev')]
+build: build-desktop
+
 # Build frontend only
+[group('dev')]
 build-frontend:
     npm run build
 
 # Build desktop app
+[group('dev')]
 build-desktop:
     npm run tauri:build
 
 # Clean build artifacts
+[group('dev')]
 clean:
     rm -rf dist
     rm -rf src-tauri/target
@@ -752,29 +815,35 @@ clean:
 # ============================================================================
 
 # List all Architecture Decision Records
+[group('docs')]
 adr-list:
     @echo "Architecture Decision Records:"
-    @ls -1 .claude/blueprints/adr/*.md 2>/dev/null | grep -v manifest | while read f; do \
-        title=$$(head -1 "$$f" | sed 's/^# //'); \
-        echo "  $$(basename "$$f"): $$title"; \
+    @ls -1 docs/adrs/*.md | while read f; do \
+        title=$(head -1 "$f" | sed 's/^# //'); \
+        echo "  $(basename "$f"): $title"; \
     done
 
 # Show frame streaming statistics from logs
+[group('device')]
 frame-stats:
     #!/usr/bin/env bash
     set -euo pipefail
     echo "=== Frame Streaming Statistics ==="
-    LOGS=$$(adb logcat -d | grep -E "MJPEG frame|Received.*frames")
-    echo "$$LOGS" | tail -20
+    LOGS=$(adb logcat -d | grep -E "MJPEG frame|YUY2 frame" || true)
+    if [[ -z "$LOGS" ]]; then
+        echo "No frame lines in the log. Is the camera streaming?"
+        exit 0
+    fi
+    echo "$LOGS" | tail -20
     echo ""
-    FRAME_COUNT=$$(echo "$$LOGS" | grep -oE "Received [0-9]+ frames" | tail -1)
-    echo "Latest: $$FRAME_COUNT"
+    echo "Frame lines in the log: $(echo "$LOGS" | wc -l)"
 
 # ============================================================================
 # INTERNAL RECIPES
 # ============================================================================
 
 # Verify Android environment is set up
+[group('dev')]
 _require-android:
     #!/usr/bin/env bash
     if [[ -z "${ANDROID_HOME:-}" ]] || [[ -z "${NDK_HOME:-}" ]]; then
