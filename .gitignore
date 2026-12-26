@@ -23,7 +23,9 @@ src-tauri/gen/android/app/build/
 src-tauri/gen/android/local.properties
 
 # IDE
-.vscode/
+**/.vscode/*
+!/.vscode/settings.json
+!/.vscode/extensions.json
 .idea/
 *.swp
 *.swo
@@ -67,3 +69,9 @@ playwright-report/
 src-tauri/*.raw
 src-tauri/*.yuy2
 src-tauri/frame_*.png
+
+# Claude Code runtime state (managed by /configure:gitignore)
+.claude/worktrees/
+/worktrees/
+.claude/scheduled_tasks.lock
+.claude/settings.local.json
