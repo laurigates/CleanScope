@@ -49,3 +49,12 @@ jobs:
 
       - name: Check 16 KB page alignment of native libraries
         run: scripts/check-elf-alignment.sh src-tauri/gen/android/app/build/outputs
+
+      # The check above reads ELF segments only. Uncompressed libraries must also
+      # start on a 16 KB boundary inside the APK; zipalign -P needs build-tools 35+.
+      - name: Check 16 KB zip alignment of the APK
+        run: |
+          set -euo pipefail
+          zipalign="$(find "$ANDROID_HOME/build-tools" -name zipalign | sort -V | tail -n 1)"
+          echo "Using $zipalign"
+          "$zipalign" -c -P 16 -v 4 src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
