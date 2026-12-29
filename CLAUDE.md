@@ -51,62 +51,9 @@ just emulator-create   # Create AVD named "cleanscope"
 
 `CLEANSCOPE_FRAME_VALIDATION` (`strict` default, `moderate`, `minimal`, `off`), read at app startup, sets how strictly frames are checked for corruption. Validation only logs warnings; corrupted frames are always displayed, never dropped. Levels and usage: `docs/development.md`.
 
-## ADB over WiFi (USB Endoscope Testing)
+## Device Testing
 
-Most Android phones have a single USB-C port, which is needed for the endoscope. Use ADB over WiFi to deploy and debug while the endoscope is connected.
-
-### Quick Start (Justfile Shortcuts)
-
-```bash
-just wifi-setup      # Automated: enable tcpip, detect IP, connect (requires USB)
-just wifi-connect    # Reconnect to known IP without USB (default: 192.168.0.25)
-just wifi-status     # Check connection type (WiFi vs USB)
-just wifi-deploy     # Build + install + launch in one command
-just endoscope-test  # Full workflow: deploy + stream logs
-```
-
-### Manual Setup Procedure
-
-1. **Connect phone via USB** (temporarily, for initial setup)
-
-2. **Run automated setup:**
-   ```bash
-   just wifi-setup
-   ```
-   This enables TCP/IP mode, detects the phone's IP, and connects automatically.
-
-3. **Unplug USB cable** - ADB now runs over WiFi
-
-4. **Deploy and test:**
-   ```bash
-   just endoscope-test
-   ```
-   This builds, installs, launches the app, and streams logs.
-
-5. **Plug endoscope into phone's USB-C port**
-
-### Requirements
-
-- Phone and computer must be on the same network
-- Vite is configured with `host: "0.0.0.0"` in `vite.config.ts` for network accessibility
-
-### Reconnection
-
-- Connection persists until phone reboots
-- Check status: `just wifi-status`
-- If connection drops: `just wifi-connect` (no USB needed if IP unchanged)
-- For new IP or first-time setup: `just wifi-setup` (requires USB)
-
-### Alternative: Native Wireless Debugging (Android 11+)
-
-Android 11 and later have built-in wireless debugging:
-
-1. Go to **Settings > Developer Options > Wireless debugging**
-2. Enable and tap to view pairing code and port
-3. Pair: `adb pair <IP>:<PAIRING_PORT>` (enter pairing code when prompted)
-4. Connect: `adb connect <IP>:<DEBUG_PORT>`
-
-This method survives reboots after initial pairing.
+Endoscope testing needs a physical phone (emulators lack USB OTG) reached over ADB over WiFi, because the phone's single USB-C port holds the camera: `just wifi-setup`, then `just endoscope-test`. Full procedure: the `android-device-testing` skill.
 
 ## Architecture
 
@@ -230,7 +177,7 @@ adb logcat -s RustStdoutStderr:* | grep -E "validation|row_diff|size_ratio"
 
 **Modular rules** (`.claude/rules/`):
 - `development.md` - TDD workflow, Tauri commands, state management patterns
-- `testing.md` - Rust/frontend testing, Android testing workflow
+- `testing.md` - Rust/frontend checks, coverage expectations
 - `video-pipeline.md` - Frame assembly, YUV conversion, debugging checklist
 
 **Architecture Decision Records** (`docs/adrs/`):
