@@ -2,26 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Current Focus
-
-**Phase:** UI & User Experience (66.7% complete)
-
-| Status | Count | Features |
-|--------|-------|----------|
-| Complete | 12 | Foundation, USB integration, video pipeline, basic UI |
-| In Progress | 1 | UI features phase |
-| Pending | 5 | Resolution cycling, error handling, reconnection, frame rate optimization |
-
-**Next priorities:**
-1. Resolution cycling UI (ADR-003)
-2. USB disconnection error handling
-3. Reconnection handling
-
-See `docs/blueprint/feature-tracker.json` for full breakdown.
-
 ## Project Overview
 
 CleanScope is a privacy-respecting Android application for viewing video feeds from USB-C endoscopes (UVC devices). Built with Tauri v2 + Rust to avoid Java/Kotlin complexity.
+
+Phase and feature status: `docs/blueprint/feature-tracker.json`.
 
 ## Development Commands
 
