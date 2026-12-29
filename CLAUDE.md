@@ -49,28 +49,7 @@ just emulator-create   # Create AVD named "cleanscope"
 
 ## Environment Variables
 
-### CLEANSCOPE_FRAME_VALIDATION
-
-Controls frame corruption detection strictness. Read at app startup.
-
-| Value | Behavior |
-|-------|----------|
-| `strict` (default) | Row similarity + size + alignment checks. Detects banding and shearing. |
-| `moderate` | Size checks only (10% tolerance) |
-| `minimal` | Only massive size mismatches (2x tolerance) |
-| `off` | No validation, best performance |
-
-**Usage:**
-```bash
-# Set before launching
-CLEANSCOPE_FRAME_VALIDATION=moderate just android-dev
-
-# Or export for the session
-export CLEANSCOPE_FRAME_VALIDATION=off
-just android-dev
-```
-
-**Note:** Corrupted frames are always displayed (not dropped). Validation only logs warnings with diagnostic metrics to help debug camera issues.
+`CLEANSCOPE_FRAME_VALIDATION` (`strict` default, `moderate`, `minimal`, `off`), read at app startup, sets how strictly frames are checked for corruption. Validation only logs warnings; corrupted frames are always displayed, never dropped. Levels and usage: `docs/development.md`.
 
 ## ADB over WiFi (USB Endoscope Testing)
 
@@ -243,7 +222,7 @@ adb logcat -s RustStdoutStderr:* | grep "SUSPICIOUS"
 # Watch stride/resolution detection
 adb logcat -s RustStdoutStderr:* | grep -E "stride|resolution|width|height"
 
-# Watch frame validation warnings (see env var section for levels)
+# Watch frame validation warnings (levels: docs/development.md)
 adb logcat -s RustStdoutStderr:* | grep -E "validation|row_diff|size_ratio"
 ```
 
