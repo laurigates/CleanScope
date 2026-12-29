@@ -1,3 +1,9 @@
+---
+paths:
+  - "src-tauri/**/*.rs"
+  - "docs/VIDEO_PIPELINE.md"
+---
+
 # Video Pipeline Debugging
 
 ## Pipeline Overview
@@ -40,10 +46,24 @@ Each stage can introduce artifacts. Debug systematically from left to right.
 - Auto-detect: `actual_stride = frame_size / height`
 - UI override via stride_index → STRIDE_OPTIONS multiplier
 
-**Format matters:**
-- YUYV: Y0-U-Y1-V (common)
-- UYVY: U-Y0-V-Y1 (less common)
-- Wrong format → green/magenta tint
+### Video Formats (usb.rs)
+
+**Format negotiation:**
+- Endoscopes advertise multiple formats (MJPEG, YUY2/uncompressed)
+- Format index 1 is NOT guaranteed to be MJPEG - varies by device
+- App has UI toggle to skip MJPEG detection and go straight to YUY2
+- If frames lack JPEG markers (0xFFD8), app falls back to YUY2 processing
+
+**Format detection:**
+- MJPEG frames: Start with 0xFFD8, typically 5-50KB
+- YUY2 frames: No markers, size = width × height × 2 bytes (e.g., 614,400 for 640×480)
+- Frame size hints: 50-125KB without JPEG markers likely indicates YUY2
+
+**YUV pixel formats:**
+- YUYV (YUY2): Byte order Y0-U-Y1-V (luminance first) - most common
+- UYVY: Byte order U-Y0-V-Y1 (chrominance first) - less common
+- App has UI toggle to switch between YUYV and UYVY
+- Wrong format causes green/magenta color cast
 
 ## Debugging Checklist
 
