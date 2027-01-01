@@ -2,26 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Current Focus
-
-**Phase:** UI & User Experience (66.7% complete)
-
-| Status | Count | Features |
-|--------|-------|----------|
-| Complete | 12 | Foundation, USB integration, video pipeline, basic UI |
-| In Progress | 1 | UI features phase |
-| Pending | 5 | Resolution cycling, error handling, reconnection, frame rate optimization |
-
-**Next priorities:**
-1. Resolution cycling UI (ADR-003)
-2. USB disconnection error handling
-3. Reconnection handling
-
-See `docs/blueprint/feature-tracker.json` for full breakdown.
-
 ## Project Overview
 
 CleanScope is a privacy-respecting Android application for viewing video feeds from USB-C endoscopes (UVC devices). Built with Tauri v2 + Rust to avoid Java/Kotlin complexity.
+
+Phase and feature status: `docs/blueprint/feature-tracker.json`.
 
 ## Development Commands
 
@@ -64,85 +49,11 @@ just emulator-create   # Create AVD named "cleanscope"
 
 ## Environment Variables
 
-### CLEANSCOPE_FRAME_VALIDATION
+`CLEANSCOPE_FRAME_VALIDATION` (`strict` default, `moderate`, `minimal`, `off`), read at app startup, sets how strictly frames are checked for corruption. Validation only logs warnings; corrupted frames are always displayed, never dropped. Levels and usage: `docs/development.md`.
 
-Controls frame corruption detection strictness. Read at app startup.
+## Device Testing
 
-| Value | Behavior |
-|-------|----------|
-| `strict` (default) | Row similarity + size + alignment checks. Detects banding and shearing. |
-| `moderate` | Size checks only (10% tolerance) |
-| `minimal` | Only massive size mismatches (2x tolerance) |
-| `off` | No validation, best performance |
-
-**Usage:**
-```bash
-# Set before launching
-CLEANSCOPE_FRAME_VALIDATION=moderate just android-dev
-
-# Or export for the session
-export CLEANSCOPE_FRAME_VALIDATION=off
-just android-dev
-```
-
-**Note:** Corrupted frames are always displayed (not dropped). Validation only logs warnings with diagnostic metrics to help debug camera issues.
-
-## ADB over WiFi (USB Endoscope Testing)
-
-Most Android phones have a single USB-C port, which is needed for the endoscope. Use ADB over WiFi to deploy and debug while the endoscope is connected.
-
-### Quick Start (Justfile Shortcuts)
-
-```bash
-just wifi-setup      # Automated: enable tcpip, detect IP, connect (requires USB)
-just wifi-connect    # Reconnect to known IP without USB (default: 192.168.0.25)
-just wifi-status     # Check connection type (WiFi vs USB)
-just wifi-deploy     # Build + install + launch in one command
-just endoscope-test  # Full workflow: deploy + stream logs
-```
-
-### Manual Setup Procedure
-
-1. **Connect phone via USB** (temporarily, for initial setup)
-
-2. **Run automated setup:**
-   ```bash
-   just wifi-setup
-   ```
-   This enables TCP/IP mode, detects the phone's IP, and connects automatically.
-
-3. **Unplug USB cable** - ADB now runs over WiFi
-
-4. **Deploy and test:**
-   ```bash
-   just endoscope-test
-   ```
-   This builds, installs, launches the app, and streams logs.
-
-5. **Plug endoscope into phone's USB-C port**
-
-### Requirements
-
-- Phone and computer must be on the same network
-- Vite is configured with `host: "0.0.0.0"` in `vite.config.ts` for network accessibility
-
-### Reconnection
-
-- Connection persists until phone reboots
-- Check status: `just wifi-status`
-- If connection drops: `just wifi-connect` (no USB needed if IP unchanged)
-- For new IP or first-time setup: `just wifi-setup` (requires USB)
-
-### Alternative: Native Wireless Debugging (Android 11+)
-
-Android 11 and later have built-in wireless debugging:
-
-1. Go to **Settings > Developer Options > Wireless debugging**
-2. Enable and tap to view pairing code and port
-3. Pair: `adb pair <IP>:<PAIRING_PORT>` (enter pairing code when prompted)
-4. Connect: `adb connect <IP>:<DEBUG_PORT>`
-
-This method survives reboots after initial pairing.
+Endoscope testing needs a physical phone (emulators lack USB OTG) reached over ADB over WiFi, because the phone's single USB-C port holds the camera: `just wifi-setup`, then `just endoscope-test`. Full procedure: the `android-device-testing` skill.
 
 ## Architecture
 
@@ -201,73 +112,16 @@ Camera → UVC Negotiation → Isochronous USB → Frame Assembly → Validation
 - Android builds require: Rust target `aarch64-linux-android`, Android SDK, NDK (`NDK_HOME` env var)
 - UVC library commented out in Cargo.toml pending vendored libusb fork for Android
 
-## Video Format Notes
-
-**UVC Format Negotiation:**
-- Endoscopes advertise multiple formats (MJPEG, YUY2/uncompressed)
-- Format index 1 is NOT guaranteed to be MJPEG - varies by device
-- App has UI toggle to skip MJPEG detection and go straight to YUY2
-- If frames lack JPEG markers (0xFFD8), app falls back to YUY2 processing
-
-**Format Detection:**
-- MJPEG frames: Start with 0xFFD8, typically 5-50KB
-- YUY2 frames: No markers, size = width × height × 2 bytes (e.g., 614,400 for 640×480)
-- Frame size hints: 50-125KB without JPEG markers likely indicates YUY2
-
-**YUV Pixel Formats:**
-- YUYV (YUY2): Byte order Y0-U-Y1-V (luminance first) - most common
-- UYVY: Byte order U-Y0-V-Y1 (chrominance first) - less common
-- App has UI toggle to switch between YUYV and UYVY
-- Wrong format causes green/magenta color cast
-
 ## Debugging Video Issues
 
-**Common artifacts and causes:**
-
-| Artifact | Likely Cause | Fix |
-|----------|--------------|-----|
-| Horizontal stripes/interlacing | Frame boundary misalignment | Check `process_iso_packets` buffer handling |
-| Diagonal stripes/shearing | Stride mismatch | Adjust stride via UI or check `actual_stride` calculation |
-| Green/magenta tint | Wrong YUV format (YUYV vs UYVY) | Toggle YUV format in UI |
-| Shifted/offset rows | UVC headers treated as pixel data | Check `validate_uvc_header()` |
-| Black frames | Format detection failed | Check MJPEG skip toggle, verify frame size |
-
-**UVC Header Validation:**
-- Headers are 2-12 bytes with EOH bit (0x80) in byte 1
-- Cheap cameras may not follow spec strictly (reserved bits set, length mismatches)
-- `validate_uvc_header()` uses relaxed validation - trusts length if EOH is set
-- If headers are rejected, their bytes get added as pixel data → corruption
-
-**Debug UI controls:**
-
-Shown in debug builds. In a release build they are hidden: tap the version label in the status bar seven times in a row to show them (seven more taps hide them; the state resets when the app restarts). The resolution and Save photo buttons are always shown.
-
-- Width/Height/Stride/Offset buttons: Override auto-detected values
-- MJPEG toggle: Skip MJPEG detection, force YUY2
-- YUV toggle: Switch between YUYV and UYVY byte order
-- Capture button: Save raw and RGB frames for offline analysis
-
-**Useful log patterns:**
-```bash
-# Watch frame assembly
-adb logcat -s RustStdoutStderr:* | grep -E "frame|Frame|YUY2|MJPEG|header"
-
-# Check for suspicious packets (headers treated as data)
-adb logcat -s RustStdoutStderr:* | grep "SUSPICIOUS"
-
-# Watch stride/resolution detection
-adb logcat -s RustStdoutStderr:* | grep -E "stride|resolution|width|height"
-
-# Watch frame validation warnings (see env var section for levels)
-adb logcat -s RustStdoutStderr:* | grep -E "validation|row_diff|size_ratio"
-```
+For artifacts on device (stripes, tint, shifted rows, black frames), use the `video-artifact-debugging` skill. Format and frame-assembly invariants for the Rust pipeline live in `.claude/rules/video-pipeline.md`, which loads when Rust files under `src-tauri/` are read or edited.
 
 ## See Also
 
 **Modular rules** (`.claude/rules/`):
 - `development.md` - TDD workflow, Tauri commands, state management patterns
-- `testing.md` - Rust/frontend testing, Android testing workflow
-- `video-pipeline.md` - Frame assembly, YUV conversion, debugging checklist
+- `testing.md` - Rust/frontend checks, coverage expectations
+- `video-pipeline.md` - Frame assembly, video formats, YUV conversion, debugging checklist (loads for `src-tauri/**/*.rs`)
 
 **Architecture Decision Records** (`docs/adrs/`):
 - ADR-001: Frame Streaming Architecture (polling pattern)
